@@ -11,7 +11,7 @@ No ESX, no QBCore. Every system is built from scratch to work together.
 [![txAdmin](https://img.shields.io/badge/install-txAdmin%20recipe-1a1a1a?style=for-the-badge)](#install)
 [![Languages](https://img.shields.io/badge/languages-9-1a1a1a?style=for-the-badge)](#languages)
 
-[Website](https://bs19.org) &nbsp;&middot;&nbsp; [Docs](https://bs19.org/docs/) &nbsp;&middot;&nbsp; [Download](https://github.com/Arcainex/bs19) &nbsp;&middot;&nbsp; [Discord](https://discord.gg/aBkCNgmDZ) &nbsp;&middot;&nbsp; [Hosting](https://24racks.com/bs19)
+[Website](https://bs19.org) &nbsp;&middot;&nbsp; [Docs](https://bs19.org/docs/) &nbsp;&middot;&nbsp; [Download](https://github.com/Arcainex/bs19) &nbsp;&middot;&nbsp; [Discord](https://discord.gg/cMqazwj6c7) &nbsp;&middot;&nbsp; [Hosting](https://24racks.com/bs19)
 
 <a href="https://www.buymeacoffee.com/xanderptv" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" height="60"></a>
 
@@ -131,7 +131,7 @@ Need a server? We run BS19 on **[24Racks](https://24racks.com/bs19)**. Good pric
 
 ## Beta
 
-BS19 is still in beta. The newest systems (parkour, fighting, Survivor Link, Dark Zone, voice and radio, hybrid zombies) are only lightly tested, so expect rough edges. Known issues are listed in the [changelog](CHANGELOG.md). Found a bug? Tell us on [Discord](https://discord.gg/aBkCNgmDZ).
+BS19 is still in beta. The newest systems (parkour, fighting, Survivor Link, Dark Zone, voice and radio, hybrid zombies) are only lightly tested, so expect rough edges. Known issues are listed in the [changelog](CHANGELOG.md). Found a bug? Tell us on [Discord](https://discord.gg/cMqazwj6c7).
 
 ## License
 

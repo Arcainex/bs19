@@ -60,7 +60,7 @@ Four new migrations (045 Dark Zone, 046 building v2, 047 faction emblems, 048 ba
 - Survivor Link, Dark Zone, the Wasteland Pass and voice/radio have had little testing with many players.
 - Issues from 1.0.0-beta that are still open: convoy routes and power station panels are estimates, boars may not attack, mission kill steps can finish early when the zombie cap blocks spawns, and skinning needs the server to see the animal dead.
 
-Please report anything else on [Discord](https://discord.gg/aBkCNgmDZ).
+Please report anything else on [Discord](https://discord.gg/cMqazwj6c7).
 
 
 ## BS19 v1.05 Hotfix

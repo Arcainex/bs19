@@ -5,7 +5,7 @@ Pause.Settings = {
     enabled   = true,     -- off = the normal GTA pause menu comes back
     devlog    = true,     -- show the Devlog tab (the page loads only when the tab is opened)
     devlogUrl = 'https://bs19.org/devlog',
-    discord   = 'discord.gg/aBkCNgmDZ',
+    discord   = 'discord.gg/cMqazwj6c7',
     website   = 'bs19.org',
     blur      = true,
 }
