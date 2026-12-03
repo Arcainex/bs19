@@ -11,7 +11,7 @@ Bu rehber daha önce hiç FiveM sunucusu kurmadığını varsayıyor. Baştan so
 
 ## Ne lazım
 
-- Bir Windows PC ya da Windows/Linux VPS. En az 8 GB RAM ve 10 GB boş disk alanı.
+- Bir Windows PC ya da Windows/Linux VPS. En az 8 GB RAM ve 12 GB boş disk alanı.
 - Bir **Cfx.re hesabı** ve bir **sunucu lisans anahtarı**. Anahtarı https://portal.cfx.re -> Server Keys -> Generate yolundan al.
 - **MariaDB** (ücretsiz veritabanı sunucusu). https://mariadb.org/download adresinden indir, varsayılan ayarlarla kur. Kurulum sırasında bir **root şifresi** belirliyorsun - bir yere yaz, lazım olacak.
 - Oynadığın PC'de GTA V ve FiveM, girip test etmek için.
@@ -54,7 +54,7 @@ Bu kadar. txAdmin lisans anahtarını, veritabanını ve kendi hesabını admin 
 
 Aşağıdaki **İlk açılıştan sonra** kısmına geç.
 
-**İsteğe bağlı: harita.** Harita pakete dahil değil. https://github.com/Arcainex/The-Apocalypse-Project adresinden indir, `[the_apocalypse_project]` klasörünü `resources/[map]` içine koy, sonra `server.cfg` dosyasında `ensure [the_apocalypse_project]` satırının başındaki `##` işaretlerini sil.
+**The Apocalypse Project haritası:** txAdmin reçetesi haritayı parça parça otomatik olarak kurar ve etkinleştirir. En az 12 GB boş disk alanı ayırın. Elle kurulum için eşleşen sürümü https://github.com/Arcainex/The-Apocalypse-Project adresinden indirin, `[the_apocalypse_project]` klasörünü `resources/[map]` içine koyun ve `server.cfg` dosyasında `ensure [the_apocalypse_project]` satırını etkinleştirin.
 
 ---
 

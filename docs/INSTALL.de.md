@@ -11,7 +11,7 @@ Es gibt zwei Wege:
 
 ## Was du brauchst
 
-- Einen Windows-PC oder einen Windows/Linux-VPS. Mindestens 8 GB RAM und 10 GB freier Speicherplatz.
+- Einen Windows-PC oder einen Windows/Linux-VPS. Mindestens 8 GB RAM und 12 GB freier Speicherplatz.
 - Einen **Cfx.re-Account** und einen **Server-Lizenzschlüssel**. Den Key bekommst du unter https://portal.cfx.re -> Server Keys -> Generate.
 - **MariaDB** (kostenloser Datenbankserver). Lad es von https://mariadb.org/download runter und installier es mit den Standardoptionen. Bei der Installation setzt du ein **Root-Passwort** - schreib es auf, du brauchst es noch.
 - GTA V und FiveM auf dem PC, von dem aus du spielst, zum Beitreten und Testen.
@@ -54,7 +54,7 @@ Das war's. txAdmin hat deinen Lizenzschlüssel, die Datenbank und deinen eigenen
 
 Spring weiter zu **Nach dem ersten Start** unten.
 
-**Optional: die Map.** Die Map ist nicht enthalten. Lad sie von https://github.com/Arcainex/The-Apocalypse-Project herunter, leg den Ordner `[the_apocalypse_project]` in `resources/[map]` und entferne dann in der `server.cfg` das `##` vor der Zeile `ensure [the_apocalypse_project]`.
+**The Apocalypse Project Map:** Das txAdmin-Rezept installiert und aktiviert die Map automatisch in mehreren Teilen. Plane mindestens 12 GB freien Speicherplatz ein. Für die manuelle Installation lade die passende Version von https://github.com/Arcainex/The-Apocalypse-Project herunter, lege `[the_apocalypse_project]` in `resources/[map]` ab und aktiviere `ensure [the_apocalypse_project]` in `server.cfg`.
 
 ---
 

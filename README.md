@@ -114,7 +114,7 @@ Full guide in your language:
 | Italiano | [docs/INSTALL.it.md](docs/INSTALL.it.md) |
 | Русский | [docs/INSTALL.ru.md](docs/INSTALL.ru.md) |
 
-**Map (optional):** BS19 is built around The Apocalypse Project map, which is its own public resource and is not bundled here. Get it from [Arcainex/The-Apocalypse-Project](https://github.com/Arcainex/The-Apocalypse-Project), drop it in `resources/[map]` and uncomment its lines in `server.cfg`.
+**The Apocalypse Project map:** The txAdmin recipe installs and enables the map automatically in separate parts. Allow at least 12 GB of free disk space. For manual installation, download the matching map release from https://github.com/Arcainex/The-Apocalypse-Project, place `[the_apocalypse_project]` in `resources/[map]`, and enable `ensure [the_apocalypse_project]` in `server.cfg`.
 
 ## Requirements
 

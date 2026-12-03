@@ -12,6 +12,7 @@ tasks:
   # Framework and server.cfg template, from the release zips.
   # Split into parts because txAdmin gives each download 150 seconds.
   - action: download_file
+    timeoutSeconds: 600
     url: https://github.com/Arcainex/bs19/releases/download/v1.1.0/bs19-part1.zip
     path: ./tmp/bs19-part1.zip
 
@@ -21,6 +22,7 @@ tasks:
     dest: ./tmp/bs
 
   - action: download_file
+    timeoutSeconds: 600
     url: https://github.com/Arcainex/bs19/releases/download/v1.1.0/bs19-part2.zip
     path: ./tmp/bs19-part2.zip
 
@@ -30,6 +32,7 @@ tasks:
     dest: ./tmp/bs
 
   - action: download_file
+    timeoutSeconds: 600
     url: https://github.com/Arcainex/bs19/releases/download/v1.1.0/bs19-part3.zip
     path: ./tmp/bs19-part3.zip
 
@@ -39,6 +42,7 @@ tasks:
     dest: ./tmp/bs
 
   - action: download_file
+    timeoutSeconds: 600
     url: https://github.com/Arcainex/bs19/releases/download/v1.1.0/bs19-part4.zip
     path: ./tmp/bs19-part4.zip
 
@@ -48,12 +52,344 @@ tasks:
     dest: ./tmp/bs
 
   - action: download_file
+    timeoutSeconds: 600
     url: https://github.com/Arcainex/bs19/releases/download/v1.1.0/bs19-part5.zip
     path: ./tmp/bs19-part5.zip
 
   - action: unzip
     timeoutSeconds: 600
     src: ./tmp/bs19-part5.zip
+    dest: ./tmp/bs
+
+  # The Apocalypse Project map, pinned to its own release. Each archive is standalone.
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part1.zip
+    path: ./tmp/apocalypse-part1.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part1.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part2.zip
+    path: ./tmp/apocalypse-part2.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part2.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part3.zip
+    path: ./tmp/apocalypse-part3.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part3.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part4.zip
+    path: ./tmp/apocalypse-part4.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part4.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part5.zip
+    path: ./tmp/apocalypse-part5.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part5.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part6.zip
+    path: ./tmp/apocalypse-part6.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part6.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part7.zip
+    path: ./tmp/apocalypse-part7.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part7.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part8.zip
+    path: ./tmp/apocalypse-part8.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part8.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part9.zip
+    path: ./tmp/apocalypse-part9.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part9.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part10.zip
+    path: ./tmp/apocalypse-part10.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part10.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part11.zip
+    path: ./tmp/apocalypse-part11.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part11.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part12.zip
+    path: ./tmp/apocalypse-part12.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part12.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part13.zip
+    path: ./tmp/apocalypse-part13.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part13.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part14.zip
+    path: ./tmp/apocalypse-part14.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part14.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part15.zip
+    path: ./tmp/apocalypse-part15.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part15.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part16.zip
+    path: ./tmp/apocalypse-part16.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part16.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part17.zip
+    path: ./tmp/apocalypse-part17.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part17.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part18.zip
+    path: ./tmp/apocalypse-part18.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part18.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part19.zip
+    path: ./tmp/apocalypse-part19.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part19.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part20.zip
+    path: ./tmp/apocalypse-part20.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part20.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part21.zip
+    path: ./tmp/apocalypse-part21.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part21.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part22.zip
+    path: ./tmp/apocalypse-part22.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part22.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part23.zip
+    path: ./tmp/apocalypse-part23.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part23.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part24.zip
+    path: ./tmp/apocalypse-part24.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part24.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part25.zip
+    path: ./tmp/apocalypse-part25.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part25.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part26.zip
+    path: ./tmp/apocalypse-part26.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part26.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part27.zip
+    path: ./tmp/apocalypse-part27.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part27.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part28.zip
+    path: ./tmp/apocalypse-part28.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part28.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part29.zip
+    path: ./tmp/apocalypse-part29.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part29.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part30.zip
+    path: ./tmp/apocalypse-part30.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part30.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part31.zip
+    path: ./tmp/apocalypse-part31.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part31.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part32.zip
+    path: ./tmp/apocalypse-part32.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part32.zip
+    dest: ./tmp/bs
+
+  - action: download_file
+    timeoutSeconds: 600
+    url: https://github.com/Arcainex/The-Apocalypse-Project/releases/download/v1.0.8-bs19/apocalypse-part33.zip
+    path: ./tmp/apocalypse-part33.zip
+
+  - action: unzip
+    timeoutSeconds: 600
+    src: ./tmp/apocalypse-part33.zip
     dest: ./tmp/bs
 
   - action: move_path
@@ -70,6 +406,7 @@ tasks:
 
   # oxmysql (database driver) from its official releases
   - action: download_file
+    timeoutSeconds: 600
     url: https://github.com/overextended/oxmysql/releases/download/v2.14.3/oxmysql.zip
     path: ./tmp/oxmysql.zip
 
@@ -101,6 +438,12 @@ tasks:
     file: ./server.cfg
     search: "sv_maxclients 48"
     replace: "sv_maxclients {{maxClients}}"
+
+  # The framework archive predates the bundled map; enable it after moving server.cfg.
+  - action: replace_string
+    file: ./server.cfg
+    search: '(?:## )?ensure \[the_apocalypse_project\]'
+    replace: 'ensure [the_apocalypse_project]'
 
   # The txAdmin owner becomes admin in game
   - action: write_file

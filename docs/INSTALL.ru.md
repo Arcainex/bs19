@@ -11,7 +11,7 @@
 
 ## Что нужно
 
-- ПК с Windows или VPS на Windows/Linux. Минимум 8 ГБ RAM и 10 ГБ свободного места на диске.
+- ПК с Windows или VPS на Windows/Linux. Минимум 8 ГБ RAM и 12 ГБ свободного места на диске.
 - **Аккаунт Cfx.re** и **лицензионный ключ сервера**. Ключ берётся тут: https://portal.cfx.re -> Server Keys -> Generate.
 - **MariaDB** (бесплатный сервер баз данных). Скачай с https://mariadb.org/download и поставь с настройками по умолчанию. Во время установки задашь **пароль root** - запиши его, он понадобится.
 - GTA V и FiveM на ПК, с которого играешь, чтобы заходить и тестить.
@@ -54,7 +54,7 @@
 
 Переходи к разделу **После первого запуска** ниже.
 
-**Необязательно: карта.** Карта в комплект не входит. Скачай её с https://github.com/Arcainex/The-Apocalypse-Project, положи папку `[the_apocalypse_project]` в `resources/[map]`, потом открой `server.cfg` и убери `##` перед строкой `ensure [the_apocalypse_project]`.
+**Карта The Apocalypse Project:** Рецепт txAdmin автоматически устанавливает и включает карту по частям. Подготовьте не менее 12 ГБ свободного места. Для ручной установки скачайте соответствующий выпуск с https://github.com/Arcainex/The-Apocalypse-Project, поместите `[the_apocalypse_project]` в `resources/[map]` и включите `ensure [the_apocalypse_project]` в `server.cfg`.
 
 ---
 
