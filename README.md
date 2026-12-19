@@ -137,6 +137,10 @@ BS19 is still in beta. The newest systems (parkour, fighting, Survivor Link, Dar
 
 Free to use and modify on your own servers. Selling it or re-uploading it is not allowed, and credit is required. See [LICENSE](LICENSE).
 
+## Support the project
+
+BS19 is free and will stay free. If you'd like to support its development, you can [buy me a coffee](https://buymeacoffee.com/xanderptv).
+
 ## Credits
 
 - **XanderP** - BeyondSurvival
@@ -144,6 +148,7 @@ Free to use and modify on your own servers. Selling it or re-uploading it is not
 - **All-in-One Zombies Mega Pack** - zombie ped models
 - **farusca** - Sounds for Simple Zombies
 - **Nutria** - zombie crawl animation
+- **Carter** - design of Carter's Inventory, the alternative inventory layout (coming in 1.2)
 - **Chadada** - apocalypse vehicles
 - **winject** - Shield Mod (riot shield behaviour)
 - **Norway174** - original zombie streaming ideas
