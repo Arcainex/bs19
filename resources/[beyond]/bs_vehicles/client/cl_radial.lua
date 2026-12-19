@@ -148,9 +148,19 @@ local function tempFixPart(vehicle, plate, partId, label)
     end
 end
 
+-- The repair jobs above, for the dossier panel in cl_panel.lua: same animation, same timings, same callbacks.
+VehRepair = {
+    part    = repairPart,
+    tempfix = tempFixPart,
+    all     = repairAll,
+}
+
 local function diagnose(vehicle)
     local parts = Wear.Diagnose(vehicle)
     if not parts then return notify('warn', L('radial.cant_look')) end
+
+    -- The readout is the dossier panel now; Vehicles.Parts.classicMenu brings the old text list back.
+    if Vehicles.Parts.classicMenu ~= true and VehPanel and VehPanel.Open and VehPanel.Open(vehicle) then return end
 
     local rows, absent = {}, {}
     for _, id in ipairs(parts.missing or {}) do absent[id] = true end

@@ -2,7 +2,7 @@ $engine: 3
 $minFxVersion: 12913
 $onesync: on
 name: BeyondSurvival
-version: 1.1.0
+version: 1.2.0
 author: XanderP
 description: Zombie survival RPG framework. Fresh install with an empty world - no characters or player data.
 
@@ -13,7 +13,7 @@ tasks:
   # Split into parts because txAdmin gives each download 150 seconds.
   - action: download_file
     timeoutSeconds: 600
-    url: https://github.com/Arcainex/bs19/releases/download/v1.1.0/bs19-part1.zip
+    url: https://github.com/Arcainex/bs19/releases/download/v1.2.0/bs19-part1.zip
     path: ./tmp/bs19-part1.zip
 
   - action: unzip
@@ -23,7 +23,7 @@ tasks:
 
   - action: download_file
     timeoutSeconds: 600
-    url: https://github.com/Arcainex/bs19/releases/download/v1.1.0/bs19-part2.zip
+    url: https://github.com/Arcainex/bs19/releases/download/v1.2.0/bs19-part2.zip
     path: ./tmp/bs19-part2.zip
 
   - action: unzip
@@ -33,7 +33,7 @@ tasks:
 
   - action: download_file
     timeoutSeconds: 600
-    url: https://github.com/Arcainex/bs19/releases/download/v1.1.0/bs19-part3.zip
+    url: https://github.com/Arcainex/bs19/releases/download/v1.2.0/bs19-part3.zip
     path: ./tmp/bs19-part3.zip
 
   - action: unzip
@@ -43,7 +43,7 @@ tasks:
 
   - action: download_file
     timeoutSeconds: 600
-    url: https://github.com/Arcainex/bs19/releases/download/v1.1.0/bs19-part4.zip
+    url: https://github.com/Arcainex/bs19/releases/download/v1.2.0/bs19-part4.zip
     path: ./tmp/bs19-part4.zip
 
   - action: unzip
@@ -53,7 +53,7 @@ tasks:
 
   - action: download_file
     timeoutSeconds: 600
-    url: https://github.com/Arcainex/bs19/releases/download/v1.1.0/bs19-part5.zip
+    url: https://github.com/Arcainex/bs19/releases/download/v1.2.0/bs19-part5.zip
     path: ./tmp/bs19-part5.zip
 
   - action: unzip

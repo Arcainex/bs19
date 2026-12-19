@@ -7,13 +7,15 @@ ZNet = {
     expected = {},   -- [entity] = reason, for deletes this file made itself
     expectedAt = {}, -- [entity] = ms the delete was asked (a delete that never lands must not hide the ped forever)
     fps      = {},   -- [src] = { fps =, at = }
+    vis      = {},   -- [record id] = ms a client last reported this walker on its screen (cl_net bs:z:net:vis)
+    visAt    = {},   -- [src] = ms of that client's last accepted report
     count    = 0,
     cap      = 0,
     perf     = { avg = 0.0, samples = 0 },
     entities = { total = 0, peds = 0, objects = 0, vehicles = 0, at = 0 },
     stats    = { created = 0, failed = 0, demoted = 0, shed = 0, unexpected = 0,
                  replaced = 0, orphans = 0, corpses = 0,
-                 deathAcked = 0, deathForced = 0, deathReplaced = 0 },
+                 deathAcked = 0, deathForced = 0, deathReplaced = 0, shedDeferred = 0, shedSeen = 0 },
 }
 
 -- Clients read this at load to run the same mode (config_net.lua).
@@ -26,6 +28,14 @@ end
 
 local function N() return Zombies.Net or {} end
 local function num(v, d) v = tonumber(v); if v == nil then return d end return v end
+
+local function towProtected(ent, now)
+    if not ent or not DoesEntityExist(ent) then return false end
+    local state = Entity(ent).state
+    if state.bsTowRope == true then return true end
+    local released = tonumber(state.bsTowReleasedAt) or 0
+    return released > 0 and now - released < 300000
+end
 
 -- NPC ped load pushed by an external NPC resource (none shipped now): { [src] = n } NPC peds materialised around that player
 local npcLoad, npcTotal, npcAt = {}, 0, 0
@@ -345,6 +355,45 @@ local function computeCap(nPlayers)
     return math.max(floor, math.floor(base * f)), (#why > 0 and table.concat(why, ', ') or 'ok')
 end
 
+-- Shedding what nobody can see
+--
+-- A walker over the cap is picked farthest-first, but the promote radius is 260 m, so the farthest walker is
+-- very often one the player is looking straight at. Clients report what is on their screen (cl_net.lua,
+-- bs:z:net:vis); a reported walker is skipped and the next candidate is tried instead. The deferral is not
+-- open-ended: after shedDeferMaxMs of unbroken pressure the walker goes anyway, so the cap still means
+-- something. The clock resets once nothing has deferred it for a few ticks.
+local shedDefer = {}   -- [id] = { since =, at = }
+
+local function seenByAnyone(id, now)
+    local at = ZNet.vis[id]
+    return at ~= nil and (now - at) <= num(N().visGraceMs, 2500)
+end
+
+-- How long this walker's shed has been held off, in ms, counting from the start of the current pressure
+local function deferredFor(id, now)
+    local lapse = math.max(1000, num(N().tickMs, 500) * 4)
+    local d = shedDefer[id]
+    if not d or now - d.at > lapse then
+        d = { since = now }
+        shedDefer[id] = d
+        ZNet.stats.shedDeferred = ZNet.stats.shedDeferred + 1
+    end
+    d.at = now
+    return now - d.since
+end
+
+local lastPrune = 0
+local function pruneVis(now)
+    if now - lastPrune < 5000 then return end
+    lastPrune = now
+    for id, at in pairs(ZNet.vis) do
+        if now - at > 60000 or not Registry.zombies[id] then ZNet.vis[id] = nil end
+    end
+    for id, d in pairs(shedDefer) do
+        if now - d.at > 60000 or not Registry.zombies[id] then shedDefer[id] = nil end
+    end
+end
+
 -- The pass
 
 local lastCapWhy = 'ok'
@@ -403,7 +452,7 @@ local function pass()
                 lost[#lost + 1] = -record.id
             end
             local d, who = nearest(list, record.x, record.y)
-            if d > keepR and not record.event then
+            if d > keepR and not record.event and not towProtected(ent, now) then
                 record.farSince = record.farSince or now
                 if now - record.farSince >= num(n.demoteGraceMs, 10000) then
                     demote(record, 'far')
@@ -442,15 +491,29 @@ local function pass()
     if over > 0 then
         table.sort(live, function(a, b) return a.d > b.d end)
         local shed = math.min(over, num(n.shedPerTick, 6))
-        for i = 1, shed do
+        -- Visibility is ignored only when the whole-server entity hard limit is hit: at that point something
+        -- has to go or every resource suffers.
+        local blind = hardEnt and n.visIgnoreOnHardLimit ~= false
+        local maxDefer = num(n.shedDeferMaxMs, 20000)
+        local done = 0
+        for i = 1, #live do
+            if done >= shed then break end
             local r = live[i] and live[i].record
-            if r and r.ent then
-                demote(r, 'cap')
-                ZNet.stats.shed = ZNet.stats.shed + 1
+            if r and r.ent and not towProtected(r.ent, now) then
+                if not blind and seenByAnyone(r.id, now) and deferredFor(r.id, now) < maxDefer then
+                    ZNet.stats.shedSeen = ZNet.stats.shedSeen + 1
+                else
+                    shedDefer[r.id] = nil
+                    demote(r, 'cap')
+                    ZNet.stats.shed = ZNet.stats.shed + 1
+                    done = done + 1
+                end
             end
         end
+        pruneVis(now)
         return
     end
+    pruneVis(now)
 
     -- 3. PROMOTE nearest records first.
     local room = math.min(cap - ZNet.count, num(n.spawnPerTick, 4))
@@ -570,14 +633,14 @@ function ZNet.OnRemove(record, reason)
         local n, oldestEnt, oldestAt = 0, nil, math.huge
         for e, c in pairs(ZNet.corpses) do
             n = n + 1
-            if (c.heldUntil or 0) <= now and c.untilAt < oldestAt then oldestEnt, oldestAt = e, c.untilAt end
+            if not towProtected(e, now) and (c.heldUntil or 0) <= now and c.untilAt < oldestAt then oldestEnt, oldestAt = e, c.untilAt end
         end
         while n > capN and oldestEnt do
             deleteEnt(oldestEnt, 'corpse-cap')
             n = n - 1
             oldestEnt, oldestAt = nil, math.huge
             for e, c in pairs(ZNet.corpses) do
-                if (c.heldUntil or 0) <= now and c.untilAt < oldestAt then oldestEnt, oldestAt = e, c.untilAt end
+                if not towProtected(e, now) and (c.heldUntil or 0) <= now and c.untilAt < oldestAt then oldestEnt, oldestAt = e, c.untilAt end
             end
         end
     else
@@ -622,7 +685,7 @@ CreateThread(function()
         end)
         for _, row in ipairs(order) do
             local ent, c = row.ent, row.c
-            if DoesEntityExist(ent) and (c.heldUntil or 0) <= now then
+            if DoesEntityExist(ent) and not towProtected(ent, now) and (c.heldUntil or 0) <= now then
                 local at = GetEntityCoords(ent)
                 for _, p in ipairs(observers) do
                     local t = ZStream and ZStream.telemetry and ZStream.telemetry[p.src]
@@ -649,7 +712,7 @@ CreateThread(function()
             end
             if not DoesEntityExist(ent) then
                 ZNet.corpses[ent] = nil
-            elseif now >= deadline and (c.heldUntil or 0) <= now then
+            elseif now >= deadline and not towProtected(ent, now) and (c.heldUntil or 0) <= now then
                 deleteEnt(ent, 'corpse')
             end
         end
@@ -769,7 +832,30 @@ RegisterNetEvent('bs:z:net:fps', function(fps)
     ZNet.fps[src] = { fps = math.max(0, math.min(500, fps)), at = now }
 end)
 
-AddEventHandler('playerDropped', function() ZNet.fps[source] = nil end)
+-- Which walkers this client can actually see (cl_net.lua). The server cannot test visibility itself, and the
+-- cap shed must not delete a walker somebody is looking at.
+RegisterNetEvent('bs:z:net:vis', function(ids)
+    local src = source
+    if type(ids) ~= 'table' then return end
+    local now = GetGameTimer()
+    local last = ZNet.visAt[src]
+    local every = math.max(100, num(N().visReportMs, 1000) * 0.5)
+    if last and now - last < every then return end
+    ZNet.visAt[src] = now
+    local most = num(N().visReportMax, 160)
+    local n = 0
+    for _, v in ipairs(ids) do
+        n = n + 1
+        if n > most then break end
+        local id = math.tointeger(tonumber(v))
+        if id then
+            local record = Registry.zombies[id]
+            if record and record.ent then ZNet.vis[id] = now end
+        end
+    end
+end)
+
+AddEventHandler('playerDropped', function() ZNet.fps[source] = nil; ZNet.visAt[source] = nil end)
 
 RegisterNetEvent('bs:z:net:grounded', function(id, z)
     local src = source
@@ -857,6 +943,10 @@ function ZNet.DiagLines(src)
     end
     local d = ZNet.demotedBy or {}
     out[#out+1] = ('   demotions: far=%d cap=%d'):format(d.far or 0,d.cap or 0)
+    local visN = 0
+    for _ in pairs(ZNet.vis) do visN = visN + 1 end
+    out[#out+1] = ('   shed vs sight: %d walkers reported on a screen | %d sheds skipped for being watched | %d deferrals started')
+        :format(visN, s.shedSeen or 0, s.shedDeferred or 0)
     local hs = Registry.hitStats or {}
     local refused = {}
     for k, v in pairs(hs.refused or {}) do refused[#refused + 1] = k .. '=' .. v end

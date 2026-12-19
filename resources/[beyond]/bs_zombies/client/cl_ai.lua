@@ -1021,6 +1021,8 @@ CreateThread(function()
             if IsPedRagdoll(entry.ped) then goto nextZombie end
             -- Mid takedown: the clip owns the body
             if (entry.takedownUntil or 0) > now then goto nextZombie end
+            -- Mid melee reaction (stagger clip or knockdown, cl_melee_react.lua): no re-task until it ends, capped by staggerHoldMaxMs
+            if (entry.reactUntil or 0) > now then goto nextZombie end
 
             -- Voice runs on every client, hosted or not.
             if now >= entry.nextSound then

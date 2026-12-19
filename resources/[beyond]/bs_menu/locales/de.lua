@@ -610,4 +610,6 @@ return {
     ['eb.o.warning'] = 'Warnung',
     ['q.radio'] = 'Funkgerät',
     ['q.radio_n'] = 'Ausgerüstetes Funkgerät nutzen',
+    ['q.clothes'] = 'Kleidung',
+    ['q.clothes_n'] = 'Ein Teil ausziehen oder wieder anziehen',
 }

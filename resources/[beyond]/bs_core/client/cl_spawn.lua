@@ -50,6 +50,25 @@ local function loadModel(model)
     return HasModelLoaded(hash), hash
 end
 
+-- GroundZ can return terrain beneath an elevated map object. Probe only the
+-- saved standing band so a roof or platform can be distinguished from terrain.
+local function surfaceAtSavedHeight(ped, pos)
+    local top, bottom = pos.z + 2.0, pos.z - 3.0
+    local handle = StartShapeTestLosProbe(pos.x, pos.y, top, pos.x, pos.y, bottom, 17, ped, 7)
+    local deadline = GetGameTimer() + 150
+    repeat
+        local state, hit, point = GetShapeTestResult(handle)
+        if state ~= 1 then
+            if (hit == true or hit == 1) and point and point.z >= bottom and point.z <= top then
+                return point.z
+            end
+            return nil
+        end
+        Wait(0)
+    until GetGameTimer() >= deadline
+    return nil
+end
+
 --- Applies a Config.Appearance-shaped table to any ped.
 --- @param ped number|nil  defaults to the local player's ped
 --- @param appearance table
@@ -178,6 +197,8 @@ BS.On('player:loaded', function(data)
         local isNewChar = type(meta.firstSpawn) == 'table'
         local upperFix = BS.Outfit.EnsureUpper(ped, meta.outfit, isNewChar)
         if upperFix then BS.Log.warn('spawn', ('upper body fixed on spawn (%s)'):format(upperFix)) end
+        -- Start from empty hands: nothing the previous character (or the selection scene) held carries over.
+        RemoveAllPedWeapons(ped, true)
         if meta.lastWeapon and not data.survivorLinkSwitch then
             -- Re-arming here bypasses bs_weapons' normal draw flow
             local rounds = 0
@@ -260,8 +281,10 @@ BS.On('player:loaded', function(data)
         end
 
         -- Do not call RequestCollisionAtCoord every pass: each request takes a slot in a 256-entry script resource pool
-        local waited, groundZ = 0, nil
+        local waited, groundZ, savedSurface = 0, nil, nil
         local nextAsk = 2000
+        local nextSurfaceProbe = 0
+        -- Map props (ymap platforms, roofs) stream in after the terrain.
 
         while waited < 15000 do
             if waited >= nextAsk then
@@ -274,9 +297,14 @@ BS.On('player:loaded', function(data)
             -- Probe from higher up too, a stored Z can sit under a roof or below the surface.
             if not found then found, z = GetGroundZFor_3dCoord(pos.x, pos.y, pos.z + 60.0, false) end
             if found then groundZ = z end
+            if collided and waited >= nextSurfaceProbe then
+                savedSurface = surfaceAtSavedHeight(ped, pos) or savedSurface
+                nextSurfaceProbe = waited + 500
+            end
+            local nearStored = savedSurface or (groundZ and groundZ >= pos.z - 3.0 and groundZ <= pos.z + 2.0)
 
             -- Both, not either: collision can report ready while the terrain mesh under this exact point still has not arrived.
-            if collided and groundZ and not IsNewLoadSceneActive() then break end
+            if collided and nearStored and not IsNewLoadSceneActive() then break end
 
             Wait(50); waited = waited + 50
         end
@@ -284,7 +312,9 @@ BS.On('player:loaded', function(data)
         if Config.Session.spawnLoadScene then NewLoadSceneStop() end
         ClearFocus()
 
-        if groundZ then
+        if savedSurface then
+            SetEntityCoordsNoOffset(ped, pos.x, pos.y, savedSurface + 0.1, false, false, false)
+        elseif groundZ and groundZ >= pos.z - 3.0 and groundZ <= pos.z + 2.0 then
             SetEntityCoordsNoOffset(ped, pos.x, pos.y, groundZ + 0.1, false, false, false)
         elseif firstSpawn then
             -- Ground never answered: stay at the chosen start (frozen until the catch net below).
@@ -292,10 +322,10 @@ BS.On('player:loaded', function(data)
             SetEntityCoordsNoOffset(ped, pos.x, pos.y, pos.z + 0.5, false, false, false)
             Wait(500)
         else
-            -- The ground never answered.
+            -- No surface near the saved height. Terrain far below is not a safe spawn.
             local fallback = Config.Session.defaultSpawn
-            BS.Log.warn('spawn', ('no ground at %.1f %.1f - using the default spawn')
-                :format(pos.x, pos.y))
+            BS.Log.warn('spawn', ('no surface at %.1f %.1f %.1f (terrain=%s) - using the default spawn')
+                :format(pos.x, pos.y, pos.z, tostring(groundZ)))
             SetEntityCoordsNoOffset(ped, fallback.x, fallback.y, fallback.z, false, false, false)
             Wait(500)
         end
@@ -388,24 +418,31 @@ end)
 AddEventHandler('bs:hook:player:unloaded', function() spawnReady = false end)
 
 -- Position heartbeat.
+local function reportPosition()
+    -- spawnReady, not just IsLoaded. See the note above the flag.
+    -- skipped while staff spectate (bs_guard), the ped is parked under the target
+    if BS.IsLoaded() and spawnReady and not LocalPlayer.state.bsSpectating then
+        local ped = PlayerPedId()
+        if not IsEntityDead(ped) then
+            local c = GetEntityCoords(ped)
+
+            -- Checked on the way out too: noclip, bad teleports or a ped falling out of the world could also store a bad position.
+            if BS.PositionIsSane(c.x, c.y, c.z) then
+                TriggerServerEvent(BS.Events.UpdatePosition,
+                    c.x, c.y, c.z, GetEntityHeading(ped))
+            end
+        end
+    end
+end
+
+-- Sent right before a logout (ESC > Change Character) so the save is not up to one heartbeat old.
+AddEventHandler('bs:core:flushPosition', reportPosition)
+
 CreateThread(function()
     local interval = (Config.Framework.positionSyncInterval or 30) * 1000
     while true do
         Wait(interval)
-
-        -- spawnReady, not just IsLoaded. See the note above the flag.
-        if BS.IsLoaded() and spawnReady then
-            local ped = PlayerPedId()
-            if not IsEntityDead(ped) then
-                local c = GetEntityCoords(ped)
-
-                -- Checked on the way out too: noclip, bad teleports or a ped falling out of the world could also store a bad position.
-                if BS.PositionIsSane(c.x, c.y, c.z) then
-                    TriggerServerEvent(BS.Events.UpdatePosition,
-                        c.x, c.y, c.z, GetEntityHeading(ped))
-                end
-            end
-        end
+        reportPosition()
     end
 end)
 

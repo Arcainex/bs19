@@ -150,7 +150,9 @@ AddEventHandler('bs:building:placeEnded', function() if Menu.open == 'bar' then 
 
 local function openMenu(requestedStyle)
     if Menu.open then close() return end
-    if Building.Place.active then return end
+    -- F2 while a piece is in hand puts it down and opens the menu, instead of doing nothing (it used to look
+    -- like building had hung, with a door that had no frame to go in).
+    if Building.Place.active then Building.StopPlacing() Wait(0) end
     local data = catalogue()
     if not data then return end
     local style = ({bar=true,wheel=true,catalogue=true})[requestedStyle] and requestedStyle or getStyle()
@@ -214,7 +216,7 @@ function Building.Preview(pieceId)
         local base = GetOffsetFromEntityInWorldCoords(ped, 0.0, dist + 2.0, 0.0)
         local ok, gz = GetGroundZFor_3dCoord(base.x, base.y, base.z + 2.0, false)
         local z = ok and gz or (base.z - 1.0)
-        local obj = CreateObjectNoOffset(hash, base.x, base.y, z, false, false, false)
+        local obj = Building.CreatePiece(hash, vector3(base.x, base.y, z), d)
         if not obj or obj==0 then SetModelAsNoLongerNeeded(hash);return end
         local parts=Building.PartOffsets(pieceId,tier)
         for i=2,math.min(parts and #parts or 1,12) do
@@ -266,6 +268,9 @@ CreateThread(function()
     end
 end)
 
+-- Dying or leaving the character with the build menu open must not leave the cursor behind.
+RegisterNetEvent('bs:medical:died', function() close() end)
+AddEventHandler('bs:hook:player:unloaded', function() close() end)
 AddEventHandler('onResourceStop', function(name)
     if name ~= GetCurrentResourceName() then return end
     Building.PreviewStop()

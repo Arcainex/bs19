@@ -74,6 +74,7 @@ function Store.view(r)
         on = d.on or false, fuel = d.fuel, w = d.water, decay = r.decaying or false,
         lm = d.lock, t = Store.tier(r),
         ab = d.ab and d.ab.ends or nil,
+        hm = d.home,
     }
     if def and (def.power or def.light) then v.lit = d.lit ~= false; v.pw = r.pw == true end
     if def and def.node then v.pw = r.pw == true end

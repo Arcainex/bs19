@@ -222,6 +222,10 @@
         lockpick:
             '<path d="M3.4 14.6 13 5"/><path d="m3.4 14.6 1.4 3.2 3.2 1.4 1.6-1.6-3-1.4-1.6-3Z"/>' +
             '<path d="M13 5a3.4 3.4 0 0 1 4.8 0 3.4 3.4 0 0 1 0 4.8l-2 2-4.8-4.8Z"/>',
+        tow_rope:
+            '<circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/>' +
+            '<path d="M7 6q5 12 10 0"/>' +
+            '<path d="M5 4V3a2 2 0 0 1 2-2M19 4V3a2 2 0 0 0-2-2"/>',
         _vehicle:
             '<path d="M3.4 14.4h17.2v3.2a1 1 0 0 1-1 1h-1.4v1.2h-2.6v-1.2H9.4v1.2H6.8v-1.2H4.4a1 1 0 0 1-1-1Z"/>' +
             '<path d="m5.4 14.4 2-5a2 2 0 0 1 1.9-1.3h5.4a2 2 0 0 1 1.9 1.3l2 5"/>' +
@@ -419,7 +423,7 @@
         pack_large:'xanderp/clothing/pack_survival.png', pack_military:'xanderp/clothing/pack_field_military.png',
         pack_civilian:'xanderp/clothing/pack_civilian.png', pack_hiking:'xanderp/clothing/pack_hiking.png',
         pack_survival:'xanderp/clothing/pack_survival.png', pack_field_military:'xanderp/clothing/pack_field_military.png',
-        vest_tactical:'xanderp/clothing/plain_vest.png', vest_plate:'xanderp/clothing/armour_plate.png'
+        vest_tactical:'xanderp/clothing/plain_vest.png'
     });
 
     Object.assign(IMG, {
@@ -520,7 +524,6 @@
         dog_saddlebag: 'xanderp/items/dog_saddlebag.png',
         drone_battery: 'xanderp/items/drone_battery.png',
         electronics: 'xanderp/items/electronics.png',
-        vehicle_inverter: 'xanderp/items/electronics.png',
         faction_xp_token: 'xanderp/items/faction_xp_token.png',
         fertilizer: 'xanderp/items/fertilizer.png',
         fish_bass: 'xanderp/items/fish_bass.png',
@@ -688,6 +691,46 @@
         att_factory_suppressor_slim_03:'custom_attachments/att_factory_suppressor_slim_03.png'
     });
 
+    // Illustrated inventory replacements.
+    Object.assign(IMG, {
+        armour_plate: 'items/armour_plate-inventory.png',
+        att_muzzle_brake: 'items/att_muzzle_brake-inventory.png',
+        att_reflex: 'items/att_reflex-inventory.png',
+        att_scope_long: 'items/att_scope_long-inventory.png',
+        canned_food: 'items/canned_food-inventory.png',
+        carbine_mk2: 'items/carbine_mk2-inventory.png',
+        combat_mg: 'items/combat_mg-inventory.png',
+        combat_mg_mk2: 'items/combat_mg_mk2-inventory.png',
+        combat_pdw: 'items/combat_pdw-inventory.png',
+        copper: 'items/copper-inventory.png',
+        gusenberg: 'items/gusenberg-inventory.png',
+        heavy_pistol: 'items/heavy_pistol-inventory.png',
+        heavy_shotgun: 'items/heavy_shotgun-inventory.png',
+        heavy_sniper: 'items/heavy_sniper-inventory.png',
+        heavy_sniper_mk2: 'items/heavy_sniper_mk2-inventory.png',
+        jumper_cables: 'items/jumper_cables-inventory.png',
+        machine_pistol: 'items/machine_pistol-inventory.png',
+        marksman_mk2: 'items/marksman_mk2-inventory.png',
+        mg: 'items/mg-inventory.png',
+        micro_smg: 'items/micro_smg-inventory.png',
+        military_rifle: 'items/military_rifle-inventory.png',
+        musket: 'items/musket-inventory.png',
+        pistol_50: 'items/pistol_50-inventory.png',
+        pistol_mk2: 'items/pistol_mk2-inventory.png',
+        pump_shotgun_mk2: 'items/pump_shotgun_mk2-inventory.png',
+        ram_bar: 'items/ram_bar-inventory.png',
+        revolver_mk2: 'items/revolver_mk2-inventory.png',
+        smg_mk2: 'items/smg_mk2-inventory.png',
+        sns_pistol_mk2: 'items/sns_pistol_mk2-inventory.png',
+        special_carbine: 'items/special_carbine-inventory.png',
+        special_carbine_mk2: 'items/special_carbine_mk2-inventory.png',
+        weapon_cleaning_kit: 'items/weapon-cleaning-kit.png',
+        tow_rope: 'items/tow_rope-inventory.png',
+        vintage_pistol: 'items/vintage_pistol-inventory.png',
+        vip_coin: 'items/vip_coin-inventory.png',
+        zombie_teeth: 'items/zombie_teeth-inventory.png',
+    });
+    // End illustrated replacements.
     for (const id of Object.keys(IMG)) {
         if (id.startsWith('att_factory_') && id.endsWith('_03')) {
             IMG[id.slice(0, -3)] = IMG[id];
@@ -701,6 +744,80 @@
         if (key && ART[key]) return ART[key];
         return ART._misc;
     }
+
+    // Inventory illustrations share a dark outline so their silhouettes survive at F10 chip size.
+    function shape(d, fill) {
+        return '<path d="' + d + '" fill="' + fill + '" stroke="#292a27" stroke-width=".8"/>';
+    }
+    function detail(d, colour) {
+        return '<path d="' + d + '" fill="none" stroke="' + colour + '" stroke-width="1.1"/>';
+    }
+    const brass = '#cba05b', steel = '#788892', rubber = '#41474a', olive = '#83815d';
+    const roundTips = {
+        fmj: ['M9 10Q9 5 12 3Q15 5 15 10Z', '#c28152'],
+        hp: ['M9 10L9.6 5L11 4L12 6L13 4L14.4 5L15 10Z', '#d39468'],
+        ap: ['M9 10L12 1L15 10Z', '#7993ab'],
+        tracer: ['M9 10Q9 5 12 2Q15 5 15 10Z', '#e67754'],
+    };
+    for (const [calibre, kinds] of Object.entries({
+        '9mm': ['fmj', 'hp', 'ap', 'tracer'], '44': ['fmj', 'hp', 'ap'], rifle: ['fmj', 'hp', 'ap', 'tracer'],
+    })) {
+        const rifle = calibre === 'rifle';
+        const casing = rifle ? 'M10 8H14V10L15.6 12V22H8.4V12L10 10Z'
+            : calibre === '44' ? 'M8 9H16V21H17V23H7V21H8Z' : 'M8.6 10H15.4L16 21H8Z';
+        for (const kind of kinds) {
+            const [tip, colour] = roundTips[kind];
+            ART['rnd_' + calibre + '_' + kind] = '<g transform="rotate(24 12 12)">' +
+                shape(tip, colour) + shape(casing, brass) +
+                detail('M10 13V19M9 20H15', '#f4d498') + '</g>';
+        }
+    }
+    for (const [kind, colour, mark] of [
+        ['buck', '#aa5546', 'M9 10h1m2 2h1m1-3h1'],
+        ['slug', '#7587a3', 'M10 12l2-5 2 5Z'],
+        ['flechette', '#6d8967', 'M9 13l2-6m2 6 2-6'],
+    ]) {
+        ART['rnd_12g_' + kind] = '<g transform="rotate(24 12 12)">' +
+            shape('M7 3Q12 1 17 3V20H7Z', colour) + shape('M6.5 16H17.5V22H6.5Z', brass) +
+            detail(mark, '#f9e7c5') + detail('M8 4H16M8 20H16', '#dcc8a0') + '</g>';
+    }
+
+    // Individual outlines include floor plates, feed lips, ribs and witness holes.
+    const magazineProfiles = {
+        pistol: ['M9 2L16 4L14 20L6 19Z', 'M11 7v1m-1 3v1m-1 3v1', steel],
+        pistol_ext: ['M10 1L16 3L14 18L13 23L5 21L7 16Z', 'M11 6v1m-1 3v1m-1 3v1M7 18l6 1', rubber],
+        pistol_compact: ['M9 5L17 7L15 18L7 17Z', 'M12 9v1m-1 3v1', '#9d9990'],
+        pistol_heavy: ['M9 2L18 5L15 21L5 19Z', 'M12 7l-2 9m5-8-2 9', '#777e76'],
+        pistol50: ['M9 3L19 6L15 21L5 18Z', 'M12 7l-2 8m5-7v1m-1 3v1', '#a4a6a4'],
+        smg_short: ['M9 4L16 5L15 19L8 19Z', 'M11 8v8m3-8v8', '#7b8475'],
+        smg: ['M10 1L16 2L14 23L7 22Z', 'M12 6l-2 13m4-12-1 10', steel],
+        rifle: ['M7 2L16 3Q15 13 21 17L16 22Q7 16 7 2Z', 'M10 7q0 7 6 12m-3-12q0 5 5 9', olive],
+        rifle_ext: ['M5 1L14 2Q13 13 22 16L18 23Q5 19 5 1Z', 'M8 5q0 10 10 15M11 5q0 8 9 12', '#78847e'],
+        dmr: ['M5 5L18 6L17 18L5 17Z', 'M8 8v6m4-6v6m3-5v5', olive],
+        sniper_heavy: ['M6 3L19 4L18 21L4 19Z', 'M9 7l-1 9m5-9-1 9m4-8-1 8', steel],
+        lmg: ['M2 6L17 4L22 7V19L6 22L2 19Z', 'M4 8l3 2 13-3M7 11v8m3-5 6-1', olive],
+        shotgun: ['M6 2L18 4Q16 14 20 19L12 22Q5 16 6 2Z', 'M9 7l6 1m-6 3 6 1m-5 3 6 1', '#916e59'],
+    };
+    for (const [family, [outline, features, colour]] of Object.entries(magazineProfiles)) {
+        ART['mag_' + family] = shape(outline, colour) + detail(features, '#d8d4bf');
+    }
+
+    Object.assign(ART, {
+        armour_plates: shape('M2 8L14 4L22 10L9 16Z', steel) + shape('M2 11L9 15L22 10V14L9 20L2 16Z', rubber),
+        aux_fuel_tank: shape('M3 8L5 5H17L21 8V18H3Z', olive) + detail('M7 7V17M16 7V17M8 4h4', '#e3d3a5'),
+        car_engine: shape('M2 9H5V6H16V9H20V12H22V18H17L15 20H7L5 16H2Z', steel) + detail('M7 9h8m-6 3h6m-8 3h6', '#c9d6d7'),
+        car_radiator: shape('M2 5H22V20H2Z', rubber) + detail('M4 7h16M4 10h16M4 13h16M4 16h16M6 4V2m12 18v2', '#b9bdaf'),
+        fuel_pump: shape('M8 6H16L18 10V18L15 21H8L6 17V10Z', steel) + detail('M10 6V3h4m1 16v3M9 10v6', '#e8b574'),
+        home_lock_kit: shape('M3 10H14V21H3Z', brass) + detail('M5 10V7a4 4 0 0 1 8 0v3M16 17l5-9m-3 11 4-5', '#d4d9cc'),
+        lift_kit: shape('M5 2H10V5H9V18H10V21H5V18H6V5H5Z', steel) + detail('M13 4l6 2-6 3 6 2-6 3 6 2-6 3', '#efba62'),
+        offroad_wheels: shape('M5 3L15 2L21 6L22 15L17 21L8 22L2 17L1 9Z', rubber) + shape('M7 8L12 5L17 8L18 14L14 18L8 17L5 13Z', steel) + shape('M9 11L13 9L15 12L12 15L9 14Z', rubber),
+        ram_bar: detail('M2 16h20M3 12h18M5 18V8q0-2 2-2h10q2 0 2 2v10', '#c4cace') + detail('M8 8v7m8-7v7', steel),
+        roof_rack: shape('M2 14L12 3L22 8L12 21Z', rubber) + detail('M4 14l8-9 8 3-8 11ZM7 12l8 4m-5-7 8 4', '#c1c7bf'),
+        tyre_set: shape('M2 7Q8 3 17 6L21 8V18Q13 22 3 18Z', rubber) + detail('M3 8q8 4 17 0M3 12q8 4 17 0M3 15q8 4 17 0M7 7q4-2 8 0-3 2-8 0Z', '#a4aaa4'),
+        vehicle_inverter: shape('M2 8L15 4L22 8V17L9 21L2 17Z', steel) + detail('M4 9l5 3 11-4M10 14l9-3m-9 6 9-3M4 13h2', '#d8d9cd'),
+        vest_plate: shape('M5 2H9L10 6H14L15 2H19L18 8L21 11L19 22H5L3 11L6 8Z', olive) + shape('M7 9H17V17L15 19H9L7 17Z', rubber) + detail('M9 11h6m-6 3h6', '#adae92'),
+    });
+
 
     const Icons = {
         // A complete element for an item: a painted <img> if IMG has art for it, otherwise the line-art <svg>.

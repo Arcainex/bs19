@@ -294,15 +294,22 @@ local function setLimp(want)
     end
 end
 
+-- The extra timecycle slot has no strength of its own, so the blur is on or off: it comes in once the wanted
+-- strength reaches BLUR_ON and goes again below BLUR_OFF (the gap stops it flickering around the edge).
+-- The slot is only cleared when this file filled it; bs_world keeps its colour grade there while it is free.
+local BLUR_ON, BLUR_OFF = 0.5, 0.4
+
 local function setBlur(strength)
-    if math.abs(strength - Fx.blur) < 0.02 then return end
-    if strength <= 0 then
-        ClearExtraTimecycleModifier()
-    else
-        if Fx.blur <= 0 then SetExtraTimecycleModifier('hud_def_blur') end
-        SetExtraTimecycleModifierStrength(strength)
-    end
     Fx.blur = strength
+    if Fx.blurOn then
+        if strength < BLUR_OFF then
+            Fx.blurOn = false
+            ClearExtraTimecycleModifier()
+        end
+    elseif strength >= BLUR_ON then
+        Fx.blurOn = true
+        SetExtraTimecycleModifier('hud_def_blur')
+    end
 end
 
 local function sprintBlocker()

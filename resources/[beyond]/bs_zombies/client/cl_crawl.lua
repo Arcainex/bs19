@@ -169,6 +169,43 @@ local function stopCrawl(entry)
     entry.crawlPhase = nil
 end
 
+-- Straight from the fall into the crawl (Discord 741)
+-- GTA has no native to switch off the get-up, and applyCrawl refuses a ragdolled or getting-up body, so a crippled
+-- walker used to stand up fully before the crawl could go on. This ends the ragdoll while the body is still on the
+-- floor and starts the crawl clip in the same frame with an instant blend, so no standing frame is ever rendered.
+-- Owner only (pedOk checks control): the clip replicates to every other player like any crawl.
+local function landInCrawl(entry, ped, why)
+    if C.skipGetUp == false then return false end
+    if not pedOk(ped, true) or not dictAvailable() then return false end
+    local dict, clip = C.dict, clipFor(false)
+    if not dict or not clip or not HasAnimDictLoaded(dict) then return false end
+    -- Never touch a body during this player's own melee swing (the phase 1 crash rule); try again next frame
+    if IsPedPerformingMeleeAction(PlayerPedId()) then return false end
+
+    ClearPedTasksImmediately(ped)
+    local lock = C.lockRootMotion ~= false
+    TaskPlayAnim(ped, dict, clip, 1000.0, C.blendOut or -8.0, -1, C.flag or 1,
+        entry.crawlPhase or 0.0, lock, lock, lock)
+    pcall(SetEntityAnimSpeed, ped, dict, clip, 0.0)
+
+    entry.crippleFallAt, entry.crippleFallMs = nil, nil
+    entry.crawlGroundZ = nil   -- reseeded from where the body now lies
+    local crumb = rawget(_G, 'Crumb')   -- cl_debug breadcrumbs, when loaded
+    if crumb then crumb('zcrawl', 'landed in crawl ped=%s (%s)', tostring(ped), tostring(why)) end
+    return true
+end
+
+-- Has a crippled walker's fall come to rest? Settled (slow) after settleMs, or about to hand over to the get-up.
+local function fallLanded(entry, ped, now)
+    local at = entry.crippleFallAt
+    if not at then return false end
+    local since = now - at
+    if since < (tonumber(C.settleMs) or 600) then return false end
+    if GetEntitySpeed(ped) <= (tonumber(C.settleSpeed) or 0.6) then return true end
+    -- The engine starts its get-up when the ragdoll timer runs out: end the fall just before that
+    return since >= (entry.crippleFallMs or tonumber(C.crippleFallMs) or 1200) - 120
+end
+
 -- Where it is trying to get to
 
 -- Idle drift, replacing cl_ai.lua's driftStep() (its TaskGoStraightToCoord is no use to a crawler)
@@ -507,6 +544,8 @@ local function stepCrawler(entry, now, dt)
 
     -- Already on the floor: a ragdolled crawler is mid-flop, and posing or dragging it would fight the physics
     if IsPedRagdoll(ped) then
+        -- A crippled walker's fall that has come to rest goes straight into the crawl (no engine get-up)
+        if fallLanded(entry, ped, now) and landInCrawl(entry, ped, 'fall') then return end
         -- keep the last good height; if the body drops way under it, it went through the floor
         entry.crawlLastZ = entry.crawlGroundZ or entry.crawlLastZ
         entry.crawlGroundZ = nil
@@ -517,6 +556,12 @@ local function stepCrawler(entry, now, dt)
             SetEntityCollision(ped, true, true)
             SetEntityCoordsNoOffset(ped, p.x, p.y, (found and gz or last - rootOff()) + 0.3, false, false, true)
         end
+        return
+    end
+
+    -- Any ragdoll that ended without us (fall missed, a hit or a car): a crawler never stands, cut the get-up short
+    if IsPedGettingUp(ped) then
+        landInCrawl(entry, ped, 'getup')
         return
     end
 

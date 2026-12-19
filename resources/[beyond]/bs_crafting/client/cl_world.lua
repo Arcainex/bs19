@@ -169,7 +169,7 @@ CreateThread(function()
                     else
                         -- walkers near the trap
                         for _, p in ipairs(GetGamePool('CPed')) do
-                            if p ~= ped and not IsPedAPlayer(p) and not IsPedDeadOrDying(p, true)
+                            if p ~= ped and not IsPedAPlayer(p) and not IsPedDeadOrDying(p, true) and not Entity(p).state.bsViewmodel
                                 and #(GetEntityCoords(p) - tp) < def.radius then
                                 reported[id] = GetGameTimer() + 5000
                                 TriggerServerEvent('bs:crafting:trapHit', id, 'ped', NetworkGetEntityIsNetworked(p) and NetworkGetNetworkIdFromEntity(p) or 0)

@@ -69,6 +69,9 @@ end)
 RegisterNetEvent('bs_pass:progress', function(p) if open then SendNUIMessage({ action = 'progress', data = p }) end end)
 RegisterNetEvent('bs_pass:tierUp', function(t) PlaySoundFrontend(-1, 'RANK_UP', 'HUD_AWARDS', true) end)
 
+-- Dying or leaving the character with the pass open must not leave the cursor behind.
+RegisterNetEvent('bs:medical:died', function() hide() end)
+AddEventHandler('bs:hook:player:unloaded', function() hide() end)
 AddEventHandler('onResourceStop', function(res) if res == GetCurrentResourceName() and open then SetNuiFocus(false, false) end end)
 
 RegisterNUICallback('acceptChallenge', function(d, cb) cb(call('bs_pass:accept', d and d.id) or { ok = false }) end)

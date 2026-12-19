@@ -98,3 +98,7 @@ CreateThread(function()
 end)
 
 RegisterNUICallback('survivorLink',function(_,cb)close();TriggerEvent('bs:link:open');cb({ok=true})end)
+
+-- Dying or leaving the character with this panel open must not leave the cursor behind.
+RegisterNetEvent('bs:medical:died', function() close() end)
+AddEventHandler('bs:hook:player:unloaded', function() close() end)

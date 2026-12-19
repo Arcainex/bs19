@@ -111,7 +111,7 @@
     const rest = flat ? v.filter(x => !P.pins[key(x.m)]) : v;
     const section = (name, items, isPin) => {
       const ck = (isPin ? '*pin' : name), shut = !!P.closed[ck];
-      return `<div class="mlog__group${shut ? ' shut' : ''}" data-c="${esc(ck)}"><span class="mlog__caret">${shut ? '&#9656;' : '&#9662;'}</span>${isPin ? '&#9733; ' : ''}${esc(isPin ? t('mlog.pinned') : name)}<i>${items.length}</i></div>` +
+      return `<div class="mlog__group${shut ? ' shut' : ''}" data-c="${esc(ck)}"><span class="mlog__caret">${shut ? '&#9656;' : '&#9662;'}</span>${isPin ? '&#9733; ' : ''}<span>${esc(isPin ? t('mlog.pinned') : name)}</span><i>${items.length}</i></div>` +
         (shut ? '' : `<div class="mlog__cards">${items.map(x => cardHtml(x.m, x.i)).join('')}</div>`);
     };
     if (pinned.length) html += section('', pinned, true);

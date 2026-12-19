@@ -148,8 +148,8 @@ function render() {
     if(S.survivor) S.hot=-2;
     setHot(-1);
     $('hint').textContent = S.stack.length
-        ? 'RELEASE TO PICK · BACKSPACE TO GO BACK · ESC TO CLOSE'
-        : (S.hold ? 'RELEASE TO PICK · ESC TO CLOSE' : 'CLICK TO PICK · ESC TO CLOSE');
+        ? 'RELEASE TO PICK \u00B7 BACKSPACE TO GO BACK \u00B7 ESC TO CLOSE'
+        : (S.hold ? 'RELEASE TO PICK \u00B7 ESC TO CLOSE' : 'CLICK TO PICK \u00B7 ESC TO CLOSE');
 }
 
 // Perf: render() caches the slice elements (S.sliceEls)
@@ -269,7 +269,7 @@ window.addEventListener('message', (event) => {
         S.anchor = ['centre', 'right', 'left'].includes(d.anchor)
             ? d.anchor : 'centre';
 
-        S.survivor = ['inventory','skills','settings'].every(id=>S.items.some(item=>item.id===id));
+        S.survivor = d.survivorStyle !== false;
         const root = $('root');
         root.classList.toggle('is-survivor',S.survivor);
         root.classList.remove('is-right', 'is-left');

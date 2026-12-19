@@ -126,7 +126,7 @@ end)
 
 
 -- Staff check, injected by sv_main.lua (ACE lists live there, so the rule exists in one place).
-Prefs.IsStaff = function() return false end
+Prefs.IsStaff = function(_src) return false end
 
 BSAdminPrefs = Prefs
 

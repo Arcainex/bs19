@@ -16,6 +16,7 @@ files {
     'html/hammer.wav',
     'html/gen_loop.ogg',
     'html/pour.ogg',
+    'html/previews/*.webp',
     'locales/*.lua',
 }
 
@@ -24,6 +25,8 @@ shared_scripts {
     '@bs_core/shared/sh_services.lua',
     '@bs_core/shared/sh_locale.lua',
     'config/config_building.lua',
+    'config/config_kenney.lua',
+    'shared/sh_place_math.lua',
     '@bs_config/shared/apply.lua',
 }
 
@@ -34,6 +37,7 @@ client_scripts {
     'client/cl_tools.lua',
     'client/cl_admin.lua',
     'client/cl_vending.lua',
+    'client/cl_homes.lua',
 }
 
 server_scripts {
@@ -41,6 +45,7 @@ server_scripts {
     'server/sv_main.lua',
     'server/sv_power.lua',
     'server/sv_flags.lua',
+    'server/sv_homes.lua',
     'server/sv_raids.lua',
     'server/sv_zones.lua',
     'server/sv_vending.lua',
@@ -50,4 +55,5 @@ server_scripts {
 dependencies {
     'bs_core',
     'oxmysql',
+    'bs_building_assets',
 }

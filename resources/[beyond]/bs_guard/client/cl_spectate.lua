@@ -6,6 +6,7 @@ local function stop()
     if not active then return end
     -- cleared first so a failure below can never leave the follow thread calling stop() forever
     active = nil
+    LocalPlayer.state:set('bsSpectating', false, false)
     local ped = PlayerPedId()
     NetworkSetInSpectatorMode(false, ped)
     if back then
@@ -28,6 +29,8 @@ RegisterNetEvent('bs_guard:spectate', function(target, x, y, z)
     local ped = PlayerPedId()
     back = GetEntityCoords(ped)
     active = target
+    -- the hidden ped sits under the target, so don't let it become the saved spawn point
+    LocalPlayer.state:set('bsSpectating', true, false)
     SetEntityVisible(ped, false, false)
     SetEntityCollision(ped, false, false)
     SetEntityInvincible(ped, true)

@@ -8,7 +8,7 @@
     <title>Beyond Survival - Survivors</title>
     <!-- v= is bumped by hand on every asset change, see bs_inventory/html/index.html -->
     <link rel="stylesheet" href="nui://bs_ui/html/css/fonts.css?v=20261027" />
-    <link rel="stylesheet" href="css/style.css?v=20261105crisp" />
+    <link rel="stylesheet" href="css/style.css?v=20261218pose" />
 </head>
 <body>
 <div id="root" class="hidden">
@@ -51,6 +51,31 @@
 
     <!-- name plate under the survivor on show -->
     <aside class="dossier hidden" id="dossier" aria-live="polite"></aside>
+
+    <!-- survivor stance: browse, try on the survivor on show, save to them (all free) -->
+    <aside class="pose hidden" id="pose" aria-label="Survivor stance">
+        <header class="pose__head">
+            <span class="pose__kicker"><b data-i18n="pose.kicker">SURVIVOR STANCE</b><i></i><em id="poseCount">01 / 01</em></span>
+            <span class="pose__stamp hidden" id="poseStamp" data-i18n="pose.saved">SAVED</span>
+        </header>
+        <div class="pose__pick">
+            <button class="pose__arrow" id="posePrev" title="Previous stance" data-i18n-attr="title:pose.prev">&#8249;</button>
+            <div class="pose__name" aria-live="polite">
+                <small><span id="poseGroup">STANCES</span><em id="poseState">SAVED</em></small>
+                <b id="poseName">AT EASE</b>
+            </div>
+            <button class="pose__arrow" id="poseNext" title="Next stance" data-i18n-attr="title:pose.next">&#8250;</button>
+        </div>
+        <div class="pose__ticks" id="poseTicks" aria-hidden="true"></div>
+        <p class="pose__note" id="poseNote"></p>
+        <div class="pose__actions">
+            <button class="btn btn--ghost" id="poseAll" data-i18n="pose.all">ALL STANCES</button>
+            <button class="btn" id="poseTry" data-i18n="pose.try">TRY AGAIN</button>
+            <button class="btn btn--primary" id="poseSave" data-i18n="pose.save">SAVE STANCE</button>
+        </div>
+        <div class="pose__drawer hidden" id="poseDrawer"><div class="pose__grid" id="poseGrid"></div></div>
+        <p class="pose__keys" data-i18n="pose.keys">Q / E BROWSE</p>
+    </aside>
 
     <!-- camera controls sit over the 3D view -->
     <aside class="cam">
@@ -193,6 +218,6 @@
 </div>
 
 <script src="nui://bs_ui/html/shared/emblem.js?v=20261027"></script>
-<script src="js/app.js?v=20261031loading"></script>
+<script src="js/app.js?v=20261218pose"></script>
 </body>
 </html>

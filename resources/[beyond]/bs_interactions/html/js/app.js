@@ -109,6 +109,35 @@ window.addEventListener('message', (e) => {
         }
     }
 
+    if (d.action === 'promptAt') {
+        const el = document.getElementById('prompt');
+        // Pinned to the object: the client sends where it landed on screen, in percent.
+        el.classList.toggle('is-off', !d.visible);
+        if (d.visible) { el.style.left = d.x + '%'; el.style.top = d.y + '%'; }
+    }
+
+    if (d.action === 'prompt') {
+        const el = document.getElementById('prompt');
+        if (!d.visible) {
+            el.classList.add('hidden');
+            el.classList.remove('is-off');
+            el.innerHTML = '';
+        } else {
+            el.classList.toggle('is-world', d.anchor === 'world');
+            // Hidden until the first position arrives, so it never flashes at the bottom first.
+            if (d.anchor === 'world') { el.classList.add('is-off'); el.style.left = ''; el.style.top = ''; }
+            else { el.classList.remove('is-off'); el.style.left = ''; el.style.top = ''; }
+            el.innerHTML = `
+                <div class="opt is-active">
+                    <span class="opt__key">${escapeLabel(d.key || 'E')}</span>
+                    ${icon(d.icon)}
+                    <span>${escapeLabel(String(d.label || '').toUpperCase())}</span>
+                    ${d.hint ? `<span class="opt__hint">${escapeLabel(d.hint)}</span>` : ''}
+                </div>`;
+            el.classList.remove('hidden');
+        }
+    }
+
     if (d.action === 'index') {
         index = d.index || 1;
         renderOptions();

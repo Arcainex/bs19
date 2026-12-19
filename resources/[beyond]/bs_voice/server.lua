@@ -51,8 +51,8 @@ CreateThread(function()
                         if transmission then incoming[tostring(other)] = transmission end
                     end
                 end
-                for key in pairs(radio[src] or {}) do
-                    local other = tonumber(key)
+                for other in pairs(radio[src] or {}) do
+                    other = tonumber(other)
                     if positions[other] and GetPlayerRoutingBucket(src) == GetPlayerRoutingBucket(other) then
                         local found=false
                         for _, peer in ipairs(peers) do if peer==other then found=true end end

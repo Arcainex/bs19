@@ -15,7 +15,6 @@ html,body{margin:0;background:transparent!important;color-scheme:normal!importan
 #orbitArea{position:absolute;inset:0;cursor:grab}#orbitArea.is-orbit{cursor:grabbing}
 #gizmo{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 #gizmo g{pointer-events:auto;cursor:pointer}#gizmo text{font:700 13px var(--t-f-mono,monospace);paint-order:stroke;stroke:#000;stroke-width:3px}
-#dropHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 22px;border:2px dashed var(--k-acc);background:rgba(var(--t-bg,13,12,10),.78);font:600 16px var(--t-f-head,sans-serif);letter-spacing:.14em;text-transform:uppercase;color:var(--k-acc);pointer-events:none}
 
 /* shared panel shape (same as the O view) */
 #inspector .k-panel{position:absolute;border:1px solid var(--k-line2);border-top:0;
@@ -59,10 +58,9 @@ html,body{margin:0;background:transparent!important;color-scheme:normal!importan
 .wb-hint{margin:0 0 14px;font-size:13px;line-height:1.5;color:var(--k-dim)}
 .wb-hint.is-small{font-size:12px}.wb-hint.is-warn{color:var(--k-acc)}
 .wb-field{display:grid;gap:6px;margin:0 0 14px;font:600 12px/1 var(--t-f-head,sans-serif);letter-spacing:var(--t-head-ls,.16em);text-transform:uppercase;color:var(--k-dim)}
-.wb-field input,.wb-field select,.wb-search{width:100%;height:38px;padding:0 10px;border:1px solid var(--k-line2);background:rgba(var(--t-shade,0,0,0),.35);font:500 15px var(--t-f-text,sans-serif);letter-spacing:0;text-transform:none;color:var(--k-ink);outline:none}
-.wb-field input:focus,.wb-search:focus,.wb-field select:focus{border-color:var(--k-acc)}
+.wb-field input,.wb-field select{width:100%;height:38px;padding:0 10px;border:1px solid var(--k-line2);background:rgba(var(--t-shade,0,0,0),.35);font:500 15px var(--t-f-text,sans-serif);letter-spacing:0;text-transform:none;color:var(--k-ink);outline:none}
+.wb-field input:focus,.wb-field select:focus{border-color:var(--k-acc)}
 .wb-field input[type=range]{height:22px;padding:0;border:0;background:none;accent-color:rgb(var(--t-acc,224,140,70))}
-.wb-search{margin-bottom:10px}
 .wb-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .wb-facts span{padding:8px 10px;border:1px solid var(--k-line);font:600 11px/1 var(--t-f-head,sans-serif);letter-spacing:.14em;text-transform:uppercase;color:var(--k-dim)}
 .wb-facts b{display:block;margin-top:6px;font:400 20px/1 var(--t-f-title,Impact,sans-serif);letter-spacing:.04em;color:var(--k-ink)}
@@ -81,14 +79,12 @@ html,body{margin:0;background:transparent!important;color-scheme:normal!importan
 
 /* catalogue tiles */
 .wb-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.wb-grid.is-stickers{grid-template-columns:repeat(3,1fr)}
 .wb-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:104px;padding:10px 6px;border:1px solid var(--k-line2);background:rgba(var(--t-panel2,38,35,29),.5);text-align:center;transition:border-color .12s,background .12s}
 .wb-tile:hover:not(:disabled){border-color:var(--k-acc);background:rgba(var(--t-acc,224,140,70),.12)}
 .wb-tile__art{display:grid;place-items:center;width:64px;height:48px}
 .wb-tile__art img,.wb-tile__art svg{max-width:64px;max-height:48px;object-fit:contain}
 .wb-tile strong{font:600 14px/1.15 var(--t-f-head,sans-serif);letter-spacing:.03em}
 .wb-tile small{font:600 11px/1 var(--t-f-ui,sans-serif);letter-spacing:.1em;text-transform:uppercase;color:var(--k-dim)}
-.wb-tile.is-sticker{min-height:92px}
 
 /* pieces on the weapon */
 .wb-pieces__head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:4px 0 10px}
@@ -98,7 +94,6 @@ html,body{margin:0;background:transparent!important;color-scheme:normal!importan
 .wb-piece.is-on{border-color:var(--k-acc);background:rgba(var(--t-acc,224,140,70),.1)}
 .wb-piece__art{position:relative;display:grid;place-items:center;width:40px;height:34px}
 .wb-piece__art img,.wb-piece__art svg{max-width:38px;max-height:32px;object-fit:contain}
-.wb-dot{position:absolute;right:0;bottom:0;width:10px;height:10px;border:1px solid #000}
 .wb-piece__name{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;height:auto;padding:4px 0;border:0;background:none;text-align:left;font:600 14px/1.1 var(--t-f-head,sans-serif)!important;letter-spacing:.03em}
 .wb-piece__name small{font:600 10px/1 var(--t-f-ui,sans-serif);letter-spacing:.14em;text-transform:uppercase}
 .wb-piece__name .is-new{color:var(--k-acc)}.wb-piece__name .is-saved{color:var(--k-ok)}.wb-piece__name .is-edit{color:var(--k-acc2)}

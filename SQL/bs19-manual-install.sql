@@ -1184,6 +1184,16 @@ CREATE TABLE IF NOT EXISTS `bs_pass_vehicles` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 INSERT INTO `bs_migrations` (`filename`, `checksum`) VALUES ('037_pass.sql', '1781');
 
+-- 038_vehicle_stats.sql
+-- Custom stats for vehicles (bs_core stats API), keyed by plate like bs_vehicles.
+CREATE TABLE IF NOT EXISTS `bs_vehicle_stats` (
+    `plate`      VARCHAR(12) NOT NULL,
+    `stats`      LONGTEXT NOT NULL,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`plate`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `bs_migrations` (`filename`, `checksum`) VALUES ('038_vehicle_stats.sql', '398');
+
 -- 038_tutorial.sql
 -- Tutorial progress (bs_tutorial): first-join faction pick, tour chapters seen, one-time rewards, first mission.
 -- bs_tutorial also creates this itself on start.
@@ -1381,3 +1391,40 @@ UPDATE `bs_inventory_items` SET `item` = 'pack_hiking' WHERE `item` IN ('pack_me
 UPDATE `bs_inventory_items` SET `item` = 'pack_survival' WHERE `item` = 'pack_large';
 UPDATE `bs_inventory_items` SET `item` = 'pack_field_military' WHERE `item` = 'pack_military';
 INSERT INTO `bs_migrations` (`filename`, `checksum`) VALUES ('048_backpack_refresh.sql', '459');
+
+-- 049_weapon_itemless.sql
+-- Weapon state for a gun a character holds with no inventory item behind it (admin-given, legacy save,
+-- anything calling GiveWeaponToPed directly): condition, magazine and chamber live in this JSON blob on the
+-- same bs_character_weapons row (006_weapons.sql) until a real weapon item exists. Additive only.
+
+ALTER TABLE `bs_character_weapons`
+    ADD COLUMN IF NOT EXISTS `meta` LONGTEXT NULL AFTER `ammo`;
+INSERT INTO `bs_migrations` (`filename`, `checksum`) VALUES ('049_weapon_itemless.sql', '418');
+
+-- 050_k9.sql
+-- bs_k9: one dog per character. status is 'alive' or 'dead'; a dead dog's row stays so the re-adopt cooldown
+-- (died_at + K9.Adopt.deathCooldown) survives a restart, and adopting again overwrites it. is_out = the dog was
+-- with its owner at the last save, so it comes back on the next spawn. bs_k9 also creates this table itself.
+
+CREATE TABLE IF NOT EXISTS `bs_k9_dogs` (
+    `character_id` INT UNSIGNED NOT NULL,
+    `name`         VARCHAR(32) NOT NULL,
+    `model`        VARCHAR(32) NOT NULL,
+    `health`       SMALLINT UNSIGNED NOT NULL DEFAULT 300,
+    `status`       VARCHAR(8) NOT NULL DEFAULT 'alive',
+    `is_out`       TINYINT(1) NOT NULL DEFAULT 0,
+    `died_at`      INT UNSIGNED NULL DEFAULT NULL,
+    `adopted_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at`   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (`character_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+INSERT INTO `bs_migrations` (`filename`, `checksum`) VALUES ('050_k9.sql', '991');
+
+-- 051_perk_inactive.sql
+-- bs_skills: a perk whose parkour move is switched off is kept but set inactive, with the points that were paid
+-- back for it. inactive_reason NULL = active. refunded_points is the one-time refund marker: a perk is only paid
+-- back while it goes from active to inactive, and the same points are taken again when it is reactivated.
+ALTER TABLE `bs_character_perks` ADD COLUMN IF NOT EXISTS `inactive_reason` VARCHAR(32) NULL DEFAULT NULL;
+ALTER TABLE `bs_character_perks` ADD COLUMN IF NOT EXISTS `refunded_points` INT UNSIGNED NOT NULL DEFAULT 0;
+ALTER TABLE `bs_character_perks` ADD COLUMN IF NOT EXISTS `inactive_at` TIMESTAMP NULL DEFAULT NULL;
+INSERT INTO `bs_migrations` (`filename`, `checksum`) VALUES ('051_perk_inactive.sql', '657');

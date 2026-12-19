@@ -144,6 +144,7 @@ function AdminZSpectateNearest()
     local target, distance = nearestWalker(at, nil)
     if not target then return { error = AdminZSpectateDiagnose() } end
 
+    if Noclip.active then Noclip.Toggle(false) end
     body     = ped
     watching = target
     active   = true

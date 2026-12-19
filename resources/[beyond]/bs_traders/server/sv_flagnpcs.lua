@@ -12,7 +12,8 @@ local function rebuild(flags)
                     local o = t.offset or vector3(0.0, 0.0, 0.0)
                     new[('%s%d_%d'):format(PREFIX, tonumber(f.id) or 0, i)] = {
                         factionId = f.factionId, template = t.id, h = t.heading or 0.0,
-                        x = f.x + o.x, y = f.y + o.y, z = f.z + o.z,
+                        -- flag z is the surface it was planted on; NPC coords are a standing root height (feet + 1 m)
+                        x = f.x + o.x, y = f.y + o.y, z = f.z + 1.0 + o.z,
                     }
                 end
             end

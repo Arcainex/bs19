@@ -86,6 +86,46 @@ local function freshParts()
     return out
 end
 
+local function expireFieldPatches(record)
+    local patches = record.parts and record.parts._fieldPatches
+    if type(patches) ~= 'table' then return end
+    local changes = {}
+    local removed, gaveWay, other = false, false, false
+    for id, patch in pairs(patches) do
+        if type(patch) ~= 'table' or (tonumber(patch.expiresAt) or 0) <= now() then
+            -- Wheels, engine block and tank are not wear numbers; the repairs section in sv_parts.lua puts those back.
+            local handled = type(patch) == 'table' and VehRepairsRevert and VehRepairsRevert(record, id, patch)
+            if handled then
+                other = true
+            else
+                local before = tonumber(record.parts[id])
+                local baseline = type(patch) == 'table' and tonumber(patch.baseline)
+                if before and baseline then
+                    record.parts[id] = math.min(before, baseline)
+                    changes[id] = record.parts[id]
+                end
+            end
+            if type(patch) == 'table' and patch.gaveWay then gaveWay = true end
+            patches[id] = nil
+            removed = true
+        end
+    end
+    if next(patches) == nil then record.parts._fieldPatches = nil end
+    if removed then
+        dirty[record.plate] = true
+        if (next(changes) ~= nil or other) and driver[record.plate] then
+            TriggerClientEvent('bs:vehicles:fieldPatchExpired', driver[record.plate], record.plate, changes, gaveWay)
+        end
+    end
+end
+
+function VehClearFieldPatch(record, id)
+    local patches = record and record.parts and record.parts._fieldPatches
+    if type(patches) ~= 'table' then return end
+    patches[id] = nil
+    if next(patches) == nil then record.parts._fieldPatches = nil end
+end
+
 -- Fills in anything a record is missing, so callers never nil-check parts.
 local function normalise(record)
     record.parts = record.parts or {}
@@ -93,6 +133,7 @@ local function normalise(record)
         local value = tonumber(record.parts[part.id])
         record.parts[part.id] = math.max(0.0, math.min(100.0, value or 100.0))
     end
+    expireFieldPatches(record)
     record.fuel = math.max(0.0, math.min(100.0, tonumber(record.fuel) or 60.0))
     record.locked = record.locked and true or false
 
@@ -167,7 +208,10 @@ end
 local function get(plate, model)
     plate = clean(plate)
     if not plate then return nil end
-    if Registry[plate] then return Registry[plate] end
+    if Registry[plate] then
+        expireFieldPatches(Registry[plate])
+        return Registry[plate]
+    end
 
     local row = exports.oxmysql:single_async(
         'SELECT * FROM `bs_vehicles` WHERE `plate` = ? LIMIT 1', { plate })
@@ -240,6 +284,8 @@ end
 CreateThread(function()
     while true do
         Wait(Vehicles.Settings.persistInterval or 30000)
+
+        for _, record in pairs(Registry) do expireFieldPatches(record) end
 
         local wrote = 0
         for plate in pairs(dirty) do
@@ -332,6 +378,7 @@ local function payload(record, charId)
         key    = hasKey(record, charId),
         locked = record.locked,
         fuel   = record.fuel,
+        fuelRevision = record.fuelRevision or 0,
         parts  = record.parts,
         tyres  = record.tyres,
         scrapped = record.scrapped,
@@ -525,7 +572,7 @@ AddEventHandler('playerDropped', function() plateCooldown[source] = nil end)
 -- Fuel and wear, reported by whoever is driving
 
 -- Plausibility gate: a report is accepted only if it is a decrease no larger than the config's
-RegisterNetEvent('bs:vehicles:report', function(plate, fuel, parts, body, engine, tyres)
+RegisterNetEvent('bs:vehicles:report', function(plate, fuel, parts, body, engine, tyres, fuelRevision)
     local src = source
     plate = clean(plate)
     if not plate then return end
@@ -533,9 +580,16 @@ RegisterNetEvent('bs:vehicles:report', function(plate, fuel, parts, body, engine
     local record = Registry[plate]
     if not record then return end
 
-    -- One reporter at a time: whoever is driving. Everyone else is ignored.
-    if driver[plate] and driver[plate] ~= src then return end
-    driver[plate] = src
+    -- A handover can happen while the previous driver is still connected.
+    local ped = GetPlayerPed(src)
+    local vehicle = ped ~= 0 and GetVehiclePedIsIn(ped, false) or 0
+    if vehicle == 0 or GetPedInVehicleSeat(vehicle, -1) ~= ped
+        or clean(GetVehicleNumberPlateText(vehicle)) ~= plate then return end
+    if driver[plate] ~= src then
+        -- A former passenger may have been holding an older fuel reading.
+        record.fuelRevision = (record.fuelRevision or 0) + 1
+        driver[plate] = src
+    end
 
     local elapsed = math.max(0.2, (now() - (record.reportedAt or now())))
     record.reportedAt = now()
@@ -544,7 +598,9 @@ RegisterNetEvent('bs:vehicles:report', function(plate, fuel, parts, body, engine
         * elapsed * 1.5 + 0.5
 
     local reported = tonumber(fuel)
-    if reported then
+    if (fuelRevision or 0) ~= (record.fuelRevision or 0) then
+        TriggerClientEvent('bs:vehicles:tankChanged', src, plate, record.fuel, record.fuelRevision)
+    elseif reported then
         reported = math.max(0.0, math.min(100.0, reported))
         local drop = record.fuel - reported
         if drop > 0 and drop <= maxDrain then
@@ -638,32 +694,51 @@ end)
 
 -- Refuelling and repair
 
+-- A driver may still be reporting the level from before someone poured into the tank.
+local function changeFuel(record, level)
+    if level == record.fuel then return end
+    record.fuel = level
+    record.fuelRevision = (record.fuelRevision or 0) + 1
+    touch(record.plate)
+    if driver[record.plate] then
+        TriggerClientEvent('bs:vehicles:tankChanged', driver[record.plate], record.plate, level, record.fuelRevision)
+    end
+end
+
 -- Refuelling from a container (see the measured container note in bs_inventory)
-BSB.RegisterCallback('vehicles:refuel', function(src, plate)
+-- Same checks before the kneel and when pouring, so an owned car or a full tank never wastes the animation
+local function refuelCheck(src, plate)
     local record = get(plate)
-    if not record then return { ok = false, error = Lp(src, 'srv.unknown') } end
-    if record.missing.fueltank then return { ok = false, error = Lp(src, 'srv.no_tank') } end
-    if record.fuel >= 99.5 then return { ok = false, error = Lp(src, 'srv.tank_full') } end
+    if not record then return nil, Lp(src, 'srv.unknown') end
+    if record.missing.fueltank then return nil, Lp(src, 'srv.no_tank') end
+    if record.fuel >= 99.5 then return nil, Lp(src, 'srv.tank_full') end
 
     local containers = Vehicles.Fuel.containers or { Vehicles.Fuel.canItem or 'fuel_can' }
 
     local info = exports.bs_inventory:MeasuredInfo(src, containers)
-    if not info or (info.containers or 0) < 1 then
-        return { ok = false, error = Lp(src, 'srv.need_can') }
-    end
-    if (info.held or 0) <= 0 then
-        return { ok = false, error = Lp(src, 'srv.can_empty') }
-    end
+    if not info or (info.containers or 0) < 1 then return nil, Lp(src, 'srv.need_can') end
+    if (info.held or 0) <= 0 then return nil, Lp(src, 'srv.can_empty') end
+    return record, containers, info
+end
+
+BSB.RegisterCallback('vehicles:refuelCheck', function(src, plate)
+    local record, err = refuelCheck(src, plate)
+    if not record then return { ok = false, error = err } end
+    return { ok = true }
+end)
+
+BSB.RegisterCallback('vehicles:refuel', function(src, plate)
+    local record, containers, info = refuelCheck(src, plate)
+    if not record then return { ok = false, error = containers } end
 
     -- Only what the tank can actually take, so a full can poured into a nearly full tank isn't wasted
     local wanted = math.min(100.0 - record.fuel, info.held)
     local drawn = exports.bs_inventory:PourOut(src, containers, wanted)
     if drawn <= 0 then return { ok = false, error = Lp(src, 'srv.nothing_out') } end
 
-    record.fuel = math.min(100.0, record.fuel + drawn)
-    touch(record.plate)
+    changeFuel(record, math.min(100.0, record.fuel + drawn))
 
-    return { ok = true, fuel = record.fuel, poured = drawn }
+    return { ok = true, fuel = record.fuel, fuelRevision = record.fuelRevision, poured = drawn }
 end)
 
 -- Exposes the fuel level to sv_pumps.lua. get and touch are locals here and an export would only
@@ -714,8 +789,7 @@ function VehPumpApplyFuel(plate, amount)
     if not record then return nil end
     if record.missing.fueltank then return record.fuel end
 
-    record.fuel = math.min(100.0, (record.fuel or 0.0) + math.max(0.0, tonumber(amount) or 0.0))
-    touch(record.plate)
+    changeFuel(record, math.min(100.0, (record.fuel or 0.0) + math.max(0.0, tonumber(amount) or 0.0)))
 
     return record.fuel
 end
@@ -758,8 +832,7 @@ BSB.RegisterCallback('vehicles:siphon', function(src, plate)
     local stored = exports.bs_inventory:PourInto(src, containers, math.min(available, info.room))
     if stored <= 0 then return { ok = false, error = Lp(src, 'srv.nothing_fill') } end
 
-    record.fuel = math.max(0.0, record.fuel - stored)
-    touch(record.plate)
+    changeFuel(record, math.max(0.0, record.fuel - stored))
 
     return { ok = true, taken = stored }
 end)
@@ -832,9 +905,22 @@ function VehRepaired(src)
     TriggerEvent('bs:jobs:event', src, 'vehicle_repaired', 1)
 end
 
+-- Repairs are done standing at the car. With the workshop on (Vehicles.Workshop) a full repair also needs a hoist.
+local function repairGate(src, record)
+    if not nearPlate(src, record.plate, (tonumber((Vehicles.Repairs or {}).range) or 4.5) + 3.5) then
+        return Lp(src, 'srv.not_at')
+    end
+    if VehWorkshopFullRepairGate then
+        local allowed, why = VehWorkshopFullRepairGate(src, record)
+        if not allowed then return why end
+    end
+end
+
 BSB.RegisterCallback('vehicles:repair', function(src, plate, partId)
     local record = get(plate)
     if not record then return { ok = false, error = Lp(src, 'srv.unknown') } end
+    local refused = repairGate(src, record)
+    if refused then return { ok = false, error = refused } end
 
     local part = partById(partId)
     if not part then return { ok = false, error = Lp(src, 'srv.unknown_part') } end
@@ -854,6 +940,7 @@ BSB.RegisterCallback('vehicles:repair', function(src, plate, partId)
     end
 
     record.parts[part.id] = 100.0
+    VehClearFieldPatch(record, part.id)
     if part.id == 'battery' then record.parts.batteryCap = 100.0 end
     touch(record.plate)
     save(record)
@@ -867,6 +954,8 @@ end)
 BSB.RegisterCallback('vehicles:repairAll', function(src, plate)
     local record = get(plate)
     if not record then return { ok = false, error = Lp(src, 'srv.unknown') } end
+    local refused = repairGate(src, record)
+    if refused then return { ok = false, error = refused } end
 
     local due = {}
     for _, part in ipairs(Vehicles.Parts) do
@@ -897,6 +986,7 @@ BSB.RegisterCallback('vehicles:repairAll', function(src, plate)
 
     for _, part in ipairs(due) do
         record.parts[part.id] = 100.0
+        VehClearFieldPatch(record, part.id)
         VehRepaired(src)
     end
 
@@ -951,6 +1041,9 @@ local tempFixCooldowns = {} -- [plate][partId] = os.time() of the last attempt
 BSB.RegisterCallback('vehicles:tempfix', function(src, plate, partId)
     local record = get(plate)
     if not record then return { ok = false, error = Lp(src, 'srv.unknown') } end
+    if not nearPlate(src, record.plate, (tonumber((Vehicles.Repairs or {}).range) or 4.5) + 3.5) then
+        return { ok = false, error = Lp(src, 'srv.not_at') }
+    end
 
     local part = partById(partId)
     if not part then return { ok = false, error = Lp(src, 'srv.unknown_part') } end
@@ -988,7 +1081,13 @@ BSB.RegisterCallback('vehicles:tempfix', function(src, plate, partId)
 
     local success = math.random() < chance
     if success then
-        record.parts[part.id] = (part.fail or 0) + (Vehicles.Settings.tempFixMargin or 14)
+        local baseline = tonumber(record.parts[part.id]) or 0
+        record.parts[part.id] = math.min(100.0, (part.fail or 0) + (Vehicles.Settings.tempFixMargin or 14))
+        record.parts._fieldPatches = record.parts._fieldPatches or {}
+        record.parts._fieldPatches[part.id] = {
+            baseline = baseline,
+            expiresAt = now() + math.max(60, tonumber(Vehicles.Settings.tempFixDuration) or 900),
+        }
         touch(record.plate)
         save(record)
         VehRepaired(src)   -- a field patch is a repair too
@@ -1239,10 +1338,14 @@ BSB.RegisterCallback('vehicles:trunk', function(src, plate)
 
     local containerId = 'veh:' .. record.plate
 
+    -- A fitted roof rack (sv_parts.lua) adds room; 0, 0 while Vehicles.Parts.enabled is off
+    local rackSlots, rackWeight = 0, 0.0
+    if VehPartsTrunkBonus then rackSlots, rackWeight = VehPartsTrunkBonus(record) end
+
     -- Registers the real spec server-side after the lock/ownership check. bs_inventory only trusts this, never a client's claim.
     exports.bs_inventory:RegisterContainer(containerId, {
-        size      = Vehicles.Settings.trunkSize or 60,
-        maxWeight = Vehicles.Settings.trunkWeight or 200.0,
+        size      = (Vehicles.Settings.trunkSize or 60) + rackSlots,
+        maxWeight = (Vehicles.Settings.trunkWeight or 200.0) + rackWeight,
         label     = Lp(src, 'srv.boot_label', { plate = record.plate }),
     }, src)  -- src grants this player the open; without it bs_inventory refuses
 
@@ -1485,8 +1588,7 @@ exports('JobTakeFuel', function(plate, amount)
     if not r or r.scrapped then return 0 end
     local take = math.max(0, math.min(r.fuel or 0, tonumber(amount) or 0))
     if take <= 0 then return 0 end
-    r.fuel = r.fuel - take
-    touch(r.plate)
+    changeFuel(r, r.fuel - take)
     return take
 end)
 exports('HasKey', function(src, plate)
@@ -1512,6 +1614,8 @@ VehReg = {
     get = get, save = save, touch = touch, clean = clean, payload = payload,
     charIdOf = charIdOf, hasKey = hasKey, nearPlate = nearPlate,
     registry = Registry, dirty = dirty, generatePlate = generatePlate, normalise = normalise,
+    -- For the repairs section of sv_parts.lua: who drives a plate right now, patch expiry, the wear-part list.
+    driver = driver, expire = expireFieldPatches, partById = partById, now = now,
 }
 
 -- bs_tester hooks
@@ -1533,8 +1637,9 @@ exports('TesterRestore', function(plate)
     local record = get(plate)
     if not record or record.scrapped then return nil end
     for _, part in ipairs(Vehicles.Parts) do record.parts[part.id] = 100.0 end
+    record.parts._fieldPatches = nil
     record.missing, record.tyres = {}, {}
-    record.fuel = 100.0
+    changeFuel(record, 100.0)
     record.body, record.engine, record.tank = 1000.0, 1000.0, 1000.0
     local wasWreck = record.wreckedAt ~= nil
     record.wreckedAt = nil
@@ -1549,6 +1654,7 @@ exports('AdminRepair', function(plate)
     local record = get(plate)
     if not record or record.scrapped then return nil end
     for _, part in ipairs(Vehicles.Parts) do record.parts[part.id] = 100.0 end
+    record.parts._fieldPatches = nil
     record.missing, record.tyres = {}, {}
     record.body, record.engine, record.tank = 1000.0, 1000.0, 1000.0
     local wasWreck = record.wreckedAt ~= nil

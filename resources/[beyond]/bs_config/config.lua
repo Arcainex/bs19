@@ -9,10 +9,19 @@ BSConfig.Settings = {
 }
 
 -- Categories shown in the left rail, in order.
+BSConfig.TestIds = {}
+
 BSConfig.Categories = {
     { id = 'survivorlink', label = 'Survivor Link' },
+    { id = 'k9',        label = 'K9 Companion' },
     { id = 'zombies',   label = 'Zombies' },
+    { id = 'meleefeel', label = 'Melee feel' },
     { id = 'economy',   label = 'Economy & Loot' },
+    -- Scavenging & loot: one subject, one tab. The rows of this category are drawn inside the
+    -- "Scavenging & loot" extension page (html/ext_loot.js) together with the loot workbench, so
+    -- hidden = true keeps them out of the left rail instead of listing the subject twice. They
+    -- still count, search and appear under "Modified only" like any other category.
+    { id = 'loot',      label = 'Scavenging & Loot', hidden = true },
     { id = 'survival',  label = 'Survival & Medical' },
     { id = 'drugs',     label = 'Drugs & Addiction' },
     { id = 'gadgets',   label = 'Gadgets' },
@@ -44,4 +53,4 @@ BSConfig.Categories = {
 BSConfig.Builtin = { 'Default', 'Easy', 'Hardcore', 'PvP' }
 
 -- Resources with their own F1 page (html/ext_*.js draws it, the resource's ConfigExt export answers).
-BSConfig.Extensions = { bs_crafting = true, bs_recycler = true, bs_pass = true, bs_tutorial = true, bs_operations = true, bs_darkzone = true, bs_radio = true, bs_interactions = true, bs_economy = true, bs_building = true }
+BSConfig.Extensions = { bs_crafting = true, bs_recycler = true, bs_pass = true, bs_tutorial = true, bs_operations = true, bs_darkzone = true, bs_radio = true, bs_interactions = true, bs_economy = true, bs_building = true, bs_core = true }

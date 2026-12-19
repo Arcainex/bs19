@@ -52,6 +52,11 @@ const S = {
     busy: false,
     cards: {},           // charId -> { faction, label, short, emblem, logo, motto }
     portraits: {},       // charId -> nui-img url of the headshot
+    poses: [],           // [{ id, group, label }] from the client (Multichar.Poses resolved against bs_emotes)
+    poseOn: false,
+    poseDefault: null,
+    poseIdx: 0,          // pose shown on the stance card (saved or being tried)
+    poseBusy: false,
 };
 
 // select view
@@ -165,7 +170,7 @@ function renderDossier() {
     const box = $('dossier');
     if (!box) return;
     const c = S.characters[S.selected];
-    if (!c || $('select').classList.contains('hidden')) { box.classList.add('hidden'); return; }
+    if (!c || $('select').classList.contains('hidden')) { box.classList.add('hidden'); renderPose(); return; }
     const card = cardOf(c);
     const motto = card && card.motto ? tr(`fi.${card.faction}.motto`, null, card.motto) : '';
     box.innerHTML = `${card ? `<span class="dossier__mark">${emblemFor(card)}</span>` : ''}
@@ -174,6 +179,90 @@ function renderDossier() {
         ${motto ? `<em>“${escape(motto)}”</em>` : `<em>${escape(c.classLabel || c.class)} · ${escape(tr('ui.lvl', null, 'LVL'))} ${c.level ?? 1}</em>`}</span>`;
     box.classList.remove('hidden');
     box.classList.remove('is-in'); void box.offsetWidth; box.classList.add('is-in');
+    renderPose();
+}
+
+// Survivor stance: browse and try poses on the survivor on show, save one to them. All free.
+const POSE_GROUPS = ['stance', 'arms', 'gesture'];
+
+function poseIds() { return S.poses.map((p) => p.id); }
+function savedPoseOf(c) {
+    if (c && poseIds().includes(c.pose)) return c.pose;
+    return S.poseDefault || (S.poses[0] && S.poses[0].id) || null;
+}
+function poseLabel(p) { return p ? tr('pose.' + p.id, null, p.label || p.id) : ''; }
+
+function resetPoseToSaved() {
+    const at = poseIds().indexOf(savedPoseOf(S.characters[S.selected]));
+    S.poseIdx = at < 0 ? 0 : at;
+    $('poseDrawer').classList.add('hidden');
+    $('root').classList.remove('pose-open');
+    $('poseAll').textContent = up(tr('pose.all', null, 'ALL STANCES'));
+}
+
+function renderPose() {
+    const box = $('pose');
+    if (!box) return;
+    const c = S.characters[S.selected];
+    if (!S.poseOn || !S.poses.length || !c || selectorLoading || $('select').classList.contains('hidden')) {
+        box.classList.add('hidden'); $('root').classList.remove('pose-open'); return;
+    }
+    const p = S.poses[S.poseIdx] || S.poses[0];
+    const saved = savedPoseOf(c);
+    const isSaved = p.id === saved;
+    $('poseCount').textContent = `${String(S.poseIdx + 1).padStart(2, '0')} / ${String(S.poses.length).padStart(2, '0')}`;
+    $('poseGroup').textContent = up(tr('pose.group.' + p.group, null, p.group));
+    $('poseName').textContent = up(poseLabel(p));
+    $('poseStamp').classList.toggle('hidden', !isSaved);
+    $('poseState').textContent = up(isSaved ? tr('pose.saved', null, 'SAVED') : tr('pose.trying', null, 'TRYING ON'));
+    $('poseState').classList.toggle('is-trying', !isSaved);
+    $('poseNote').textContent = isSaved ? tr('pose.saved_note', null, 'Plays when you enter the world.')
+        : tr('pose.unsaved', null, 'Not saved yet. Picking another survivor drops it.');
+    $('poseSave').disabled = isSaved || S.poseBusy;
+    const ticks = $('poseTicks');
+    if (ticks.children.length !== S.poses.length) {
+        ticks.innerHTML = S.poses.map((x) => `<i data-group="${escape(x.group)}"></i>`).join('');
+    }
+    [...ticks.children].forEach((t, i) => { t.classList.toggle('is-on', i === S.poseIdx); t.classList.toggle('is-saved', S.poses[i].id === saved); });
+    if (!$('poseDrawer').classList.contains('hidden')) renderPoseDrawer();
+    box.classList.remove('hidden');
+}
+
+function renderPoseDrawer() {
+    const saved = savedPoseOf(S.characters[S.selected]);
+    const cur = S.poses[S.poseIdx];
+    $('poseGrid').innerHTML = POSE_GROUPS.map((g) => {
+        const items = S.poses.map((p, i) => ({ p, i })).filter((x) => x.p.group === g);
+        if (!items.length) return '';
+        return `<div class="pose__grp"><span class="pose__grptitle">${escape(up(tr('pose.group.' + g, null, g)))}</span><div class="pose__chips">${
+            items.map(({ p, i }) => `<button class="pose__chip${cur && cur.id === p.id ? ' is-on' : ''}${p.id === saved ? ' is-saved' : ''}" data-pose="${i}">${escape(poseLabel(p))}</button>`).join('')
+        }</div></div>`;
+    }).join('');
+}
+
+function tryPose(idx) {
+    if (!S.poses.length) return;
+    const n = S.poses.length;
+    S.poseIdx = ((idx % n) + n) % n;
+    renderPose();
+    post('poseTry', { index: S.selected + 1, pose: S.poses[S.poseIdx].id });
+}
+
+async function savePose() {
+    const c = S.characters[S.selected];
+    const p = S.poses[S.poseIdx];
+    if (!c || !p || S.poseBusy) return;
+    S.poseBusy = true; renderPose();
+    const id = c.id;
+    const res = await post('poseSave', { index: S.selected + 1, pose: p.id });
+    S.poseBusy = false;
+    if (res && res.ok) {
+        const ch = S.characters.find((x) => x.id === id);
+        if (ch) ch.pose = res.pose;
+    } else {
+        alertLine((res && res.error) || tr('pose.save_fail', null, 'Could not save the stance.'));
+    }
+    renderPose();
 }
 
 let selectorSound=true,selectorReducedMotion=false;
@@ -184,7 +273,8 @@ function selectSlot(i) {
     if(selectorLoading)return;
     if(i!==S.selected&&selectorSound)post('selectionSound');
     if (i < 0 || i >= S.characters.length) return;
-    S.selected = i;
+    // A pose being tried stays with the survivor it was tried on; the next one shows their saved pose.
+    if (i !== S.selected) { S.selected = i; resetPoseToSaved(); }
     renderSlots();
     const n = $('slots').children[i];
     if (n) { n.focus({ preventScroll: true }); n.scrollIntoView({ block: 'nearest' }); }
@@ -297,7 +387,7 @@ async function openCreator() {
     S.edit = false;
 
     $('select').classList.add('hidden');$('selectorOptions').classList.add('hidden');
-    $('dossier').classList.add('hidden');
+    $('dossier').classList.add('hidden');$('pose').classList.add('hidden');
     $('creator').classList.remove('hidden');
     $('createError').textContent = '';
     $('btnHands').classList.remove('hidden');
@@ -993,6 +1083,23 @@ $('btnHands').addEventListener('click', () => {
     post('handsUp', { on: S.hands });
 });
 
+$('posePrev').addEventListener('click', () => tryPose(S.poseIdx - 1));
+$('poseNext').addEventListener('click', () => tryPose(S.poseIdx + 1));
+$('poseTry').addEventListener('click', () => tryPose(S.poseIdx));
+$('poseSave').addEventListener('click', savePose);
+$('poseAll').addEventListener('click', () => {
+    const drawer = $('poseDrawer');
+    const open = drawer.classList.contains('hidden');
+    drawer.classList.toggle('hidden', !open);
+    $('root').classList.toggle('pose-open', open);
+    $('poseAll').textContent = up(open ? tr('pose.close', null, 'CLOSE') : tr('pose.all', null, 'ALL STANCES'));
+    if (open) renderPoseDrawer();
+});
+$('poseGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-pose]');
+    if (b) tryPose(parseInt(b.dataset.pose, 10));
+});
+
 $('btnOutfitReset').addEventListener('click', () => {
     if (!S.draft) return;
     S.draft.clothes = defaultClothes(S.draft.gender);
@@ -1036,7 +1143,7 @@ async function enterEdit(d) {
     S.draft = { gender: d.gender || 'male', appearance, firstName: '', lastName: '', class: '', dobYear: 2000, dobMonth: 1, dobDay: 1 };
     $('root').classList.remove('hidden');
     $('select').classList.add('hidden');$('selectorOptions').classList.add('hidden');
-    $('dossier').classList.add('hidden');
+    $('dossier').classList.add('hidden');$('pose').classList.add('hidden');
     $('confirm').classList.add('hidden');
     $('creator').classList.remove('hidden');
     $('btnHands').classList.add('hidden');
@@ -1228,7 +1335,7 @@ window.addEventListener('message', (event) => {
             selectorLoading=true;
             $('root').classList.remove('hidden');
             $('creator').classList.add('hidden');$('confirm').classList.add('hidden');
-            $('select').classList.remove('hidden');$('dossier').classList.add('hidden');
+            $('select').classList.remove('hidden');$('dossier').classList.add('hidden');$('pose').classList.add('hidden');
             $('selectorLoading').classList.remove('hidden');
             $('selectorLoadingText').textContent=d.text||'Loading survivors…';
             $('selectorRetry').classList.toggle('hidden',!String(d.text||'').includes('retry'));
@@ -1241,6 +1348,7 @@ window.addEventListener('message', (event) => {
             if (d.maxSlots)   S.maxSlots = d.maxSlots;
             if (d.cards)      S.cards = d.cards;
             if (S.selected >= S.characters.length) S.selected = Math.max(0, S.characters.length - 1);
+            if (d.characters) resetPoseToSaved();
             renderSlots();
             if(selectorLoading){$('btnPlay').disabled=true;$('btnNew').disabled=true;$('btnDelete').disabled=true;}
             break;
@@ -1260,12 +1368,20 @@ window.addEventListener('message', (event) => {
         case 'close':
             selectorLoading=false;$('selectorLoading').classList.add('hidden');
             if (S.edit) leaveEdit();
-            $('dossier').classList.add('hidden');
+            $('dossier').classList.add('hidden');$('pose').classList.add('hidden');
             $('root').classList.add('hidden');
             break;
 
         case 'editAppearance':
             enterEdit(d);
+            break;
+
+        case 'poses':
+            S.poses = Array.isArray(d.list) ? d.list.filter((p) => p && typeof p.id === 'string') : [];
+            S.poseOn = d.enabled === true && S.poses.length > 0;
+            S.poseDefault = typeof d.default === 'string' ? d.default : null;
+            resetPoseToSaved();
+            renderPose();
             break;
 
         case 'portrait':
@@ -1301,7 +1417,7 @@ let dragging = false;
 let lastX = 0;
 
 function overPanel(target) {
-    return !!target.closest('.panel, .cam, .modal, .dossier');
+    return !!target.closest('.panel, .cam, .modal, .dossier, .pose');
 }
 
 document.addEventListener('mousedown', (e) => {
@@ -1339,6 +1455,8 @@ document.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !$('btnPlay').disabled) { e.preventDefault(); return $('btnPlay').click(); }
         if ((e.key === 'n' || e.key === 'N') && !$('btnNew').disabled) return openCreator();
         if (e.key === 'Delete' && !$('btnDelete').disabled) return $('btnDelete').click();
+        if (S.poseOn && (e.key === 'q' || e.key === 'Q')) { e.preventDefault(); return tryPose(S.poseIdx - 1); }
+        if (S.poseOn && (e.key === 'e' || e.key === 'E')) { e.preventDefault(); return tryPose(S.poseIdx + 1); }
     }
     if (!$('confirm').classList.contains('hidden') && e.key === 'Escape') { $('confirm').classList.add('hidden'); return; }
     if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft')  rotate(-ROTATE_STEP);

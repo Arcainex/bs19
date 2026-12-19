@@ -849,10 +849,22 @@ function actions.items(src)
     if GetResourceState('bs_inventory') ~= 'started' then return { ok = true, items = {} } end
 
     local out = {}
+    local retiredPacks = {
+        hiking_pack = true, pack_small = true, pack_medium = true,
+        pack_large = true, pack_military = true,
+    }
+    local currentPacks = {
+        pack_civilian = true, pack_hiking = true,
+        pack_survival = true, pack_field_military = true,
+    }
     for name, def in pairs(exports.bs_inventory:GetItems() or {}) do
-        -- equipSlot lets the CLOTHING panel group garments by body slot.
-        out[#out + 1] = { item = name, label = def.label or name,
-            category = def.data and def.data.customWeaponAttachment and 'custom_weapon_attachments'or def.category, equipSlot = def.equipSlot }
+        if not retiredPacks[name] then
+            -- Old pack definitions stay registered so existing inventories can still load.
+            local category = currentPacks[name] and 'backpacks'
+                or (def.data and def.data.customWeaponAttachment and 'custom_weapon_attachments' or def.category)
+            out[#out + 1] = { item = name, label = def.label or name,
+                category = category, equipSlot = def.equipSlot }
+        end
     end
     out[#out+1]={item='__custom_attachment_pack',label='Complete custom attachment test pack',category='custom_weapon_attachments'}
     table.sort(out, function(a, b) return a.label < b.label end)

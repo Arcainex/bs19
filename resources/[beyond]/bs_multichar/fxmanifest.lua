@@ -14,11 +14,19 @@ shared_scripts {
     'config/config_multichar.lua',
     '@bs_config/shared/apply.lua',
     -- config/config_presets.lua is not loaded (presets were removed from the creator). bs_inventory's
+    -- The bs_emotes catalogue (plain tables) for the survivor poses: dicts and clips stay defined in one place.
+    '@bs_emotes/config/config_emotes.lua',
+    '@bs_emotes/config/config_emotes_catalog.lua',
+    'shared/sh_poses.lua',
 }
 
 client_scripts {
     'client/cl_scene.lua',
+    -- Before cl_lineup: the walk-to-swap state machine it drives.
+    'client/cl_lineup_core.lua',
+    'client/cl_lineup.lua',
     'client/cl_selection_set.lua',
+    'client/cl_entry_pose.lua',
     'client/cl_main.lua',
     'client/cl_edit.lua',
 }

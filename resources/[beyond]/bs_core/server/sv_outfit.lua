@@ -103,9 +103,9 @@ RegisterNetEvent(BS.Events.UpdateOutfit, function(outfit, weapon)
     end
 
     player:SetMeta('outfit', clean)
-    if weapon then
-        player:SetMeta('lastWeapon', math.floor(tonumber(weapon) or 0))
-    end
+    -- Unarmed clears it, so a weapon put away or lost is not handed back on the next spawn.
+    local hash = tonumber(weapon)
+    player:SetMeta('lastWeapon', hash and hash ~= 0 and math.floor(hash) or nil)
 
     -- Written immediately instead of waiting for the autosave, so a crash right after buying clothes cannot lose them.
     player:Save(true)

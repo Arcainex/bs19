@@ -60,8 +60,9 @@ Multichar.Settings = {
         -- head and shoulders: 0.67m, centred on the face
         face = { offset = { x = -0.27, y = 1.10, z = 0.92 }, look = { x = 0.0, y = 0.0, z = 0.92 }, fov = 34.0 },
     },
-    -- Idle animation for the preview ped.
-    idleAnim = { dict = 'anim@heists@heist_corona@team_idle_a', clip = 'idle_a_m2' },
+    -- Idle animation for the preview ped (checked against the animation dump; the old team_idle_a / idle_a_m2 is not in the game).
+    idleAnim = { dict = 'anim@heists@heist_corona@team_idles@male_a', clip = 'idle' },
+    idleAnimFemale = { dict = 'anim@heists@heist_corona@team_idles@female_a', clip = 'idle' },
     -- Show the weapon the character last had in hand.
     showLastWeapon = true,
 }
@@ -186,4 +187,131 @@ Multichar.Selection = {
     },
     factions = {},
     props = {},
+    -- On opening, wait at most this long (ms) for the faction cards before showing the first survivor, so a faction
+    -- survivor starts in their own scene instead of switching scene on the first pick.
+    cardsWaitMs = 1500,
+}
+
+-- Walk to swap: picking another survivor sends them to the front mark and the one standing there back to the
+-- spot just freed. Everyone else stays put. A walk that cannot start, gets stuck or runs past maxMs is snapped.
+Multichar.Walk = {
+    enabled = true,
+    speed = 1.0,             -- 1.0 walk, 1.5 brisk, 2.0 jog
+    arriveRadius = 0.25,     -- metres from the mark that count as arrived
+    maxMs = 7000,            -- hard cap on one walk; past it the survivor is placed on the mark
+    stuckMs = 2200,          -- no progress for this long: next method (route -> navmesh -> straight), then place
+    turnMs = 1100,           -- time allowed to turn to the mark's heading after arriving
+    navmesh = true,          -- navmesh is the fallback when the side-point route stalls; straight line after it
+    -- Passing: each of the two swapping survivors walks round a point this far off the middle of its line, on
+    -- opposite sides, so they pass shoulder to shoulder (the lineup peds never collide with each other).
+    passOffset = 0.45,       -- metres; 0 = straight at each other (collision is still off)
+    passMinDist = 1.2,       -- walks shorter than this go straight to the mark
+    viaRadius = 0.25,        -- metres from a paired-interaction stop that count as there
+    staggerMs = 300,         -- the survivor stepping back starts first; the picked one follows this much later
+
+    curvePoints = 4,         -- the walk round the side point is a smooth curve of this many route points (2-7)
+    approachRadius = 0.9,    -- metres out, the walk hands over once to a last-metre task that slows, stops on the
+                             -- mark and turns to face the camera as it stops (0 = the route ends on its own, then a
+                             -- turn on the spot)
+    slideDist = 0.4,         -- that last task slides up to this far into the exact spot instead of shuffling
+    stopSpeed = 0.3,         -- m/s: inside arriveRadius the survivor counts as arrived once slower than this
+    settleMs = 600,          -- ...or after this long inside arriveRadius in any case
+    turnRate = 150,          -- degrees a second when a stalled turn is helped round
+    releaseBlend = 4.0,      -- how fast a pose blends out under the first steps (higher = quicker)
+    fadeMs = 220,            -- a walk that fails is placed behind a fade of the survivor this long (0 = cut)
+    -- Warm-up when the lineup is built: nothing counts as ready (and a pick made meanwhile waits) until the pose,
+    -- interaction and walk dicts are loaded and, outdoors, the navmesh round the front mark, at most `ms`.
+    preload = {
+        enabled = true,
+        ms = 2500,
+        navmesh = true,
+        navMs = 1500,
+        -- walk / stop / turn anims for both bodies (checked against animDictsCompact.json)
+        dicts = { 'move_m@generic', 'move_f@generic', 'move_f@multiplayer' },
+    },
+    -- Back marks, metres from the front mark: x to the side, y away from the camera. Turned with the scene camera.
+    marks = { { x = -1.1, y = 1.4 }, { x = 1.6, y = 1.95 }, { x = -1.6, y = 1.95 } },
+    -- Interactions on a swap (both survivors start from standing). Solo ones play on the upper body as they pass
+    -- and never slow the walk; paired ones stop both at their side points, placed `dist` apart, face to face.
+
+    -- Paired `pair` per couple: m_m, f_f, f_m (the female plays `a`), or `any`. `who` (solo): picked / front / any.
+    interactions = {
+        enabled = true,
+        chance = 0.7,        -- share of swaps with one (never the same one twice in a row)
+        maxMs = 1500,        -- longest a paired stop lasts once both are there (turn included)
+        waitMs = 1000,       -- longest one waits at its stop for the other; past it both walk on
+        faceMs = 350,        -- time to turn face to face before a paired clip
+        meetDist = 1.1,      -- solo ones play when the two are this close (or as soon as they start to part)
+        list = {
+            { id = 'nod', kind = 'solo', who = 'any',
+              clips = { m = { 'gestures@m@standing@casual', 'gesture_nod_yes_soft' },
+                        f = { 'gestures@f@standing@casual', 'gesture_nod_yes_soft' } } },
+            { id = 'hello', kind = 'solo', who = 'picked',
+              clips = { m = { 'gestures@m@standing@casual', 'gesture_hello' },
+                        f = { 'gestures@f@standing@casual', 'gesture_hello' } } },
+            { id = 'wave', kind = 'solo', who = 'front',
+              clips = { m = { 'gestures@m@standing@casual', 'gesture_bye_soft' },
+                        f = { 'gestures@f@standing@casual', 'gesture_bye_soft' } } },
+            { id = 'after_you', kind = 'solo', who = 'front',
+              clips = { m = { 'gestures@m@standing@casual', 'gesture_hand_right' },
+                        f = { 'gestures@f@standing@casual', 'gesture_hand_right' } } },
+            { id = 'glance', kind = 'solo', who = 'any' },   -- a look at each other, no clip
+            { id = 'fist_bump', kind = 'pair', dist = 1.0, ms = 1150,
+              pair = { m_m = { dict = 'anim@mp_player_intcelebrationpaired@m_m_fist_bump', a = 'fist_bump_left', b = 'fist_bump_right' },
+                       f_f = { dict = 'anim@mp_player_intcelebrationpaired@f_f_fist_bump', a = 'fist_bump_left', b = 'fist_bump_right' },
+                       f_m = { dict = 'anim@mp_player_intcelebrationpaired@f_m_fist_bump', a = 'fist_bump_left', b = 'fist_bump_right' } } },
+            { id = 'high_five', kind = 'pair', dist = 1.0, ms = 1150,
+              pair = { m_m = { dict = 'anim@mp_player_intcelebrationpaired@m_m_high_five', a = 'high_five_left', b = 'high_five_right' },
+                       f_f = { dict = 'anim@mp_player_intcelebrationpaired@f_f_high_five', a = 'high_five_left', b = 'high_five_right' },
+                       f_m = { dict = 'anim@mp_player_intcelebrationpaired@f_m_high_five', a = 'high_five_left', b = 'high_five_right' } } },
+            { id = 'handshake', kind = 'pair', dist = 1.0, ms = 1150,
+              pair = { m_m = { dict = 'anim@mp_player_intcelebrationpaired@m_m_manly_handshake', a = 'manly_handshake_left', b = 'manly_handshake_right' },
+                       f_f = { dict = 'anim@mp_player_intcelebrationpaired@f_f_manly_handshake', a = 'manly_handshake_left', b = 'manly_handshake_right' },
+                       f_m = { dict = 'anim@mp_player_intcelebrationpaired@f_m_manly_handshake', a = 'manly_handshake_left', b = 'manly_handshake_right' } } },
+        },
+    },
+}
+
+-- Survivor poses (Fortnite style). Each survivor stands in their saved pose on the survivor screen; the pose also
+-- plays for a moment on entering the world. Every pose is free from the start: no level, VIP or unlock gate.
+-- `emote` is an id from the bs_emotes catalogue (bs_emotes/config/config_emotes*.lua), so dict and clip come from
+-- there. Only plain standing clips: no props, no scenarios, nothing that sits or lies down. Every one was checked
+
+Multichar.Poses = {
+    enabled = true,
+    default = 'easy',
+    holsterWeapon = true,    -- poses other than the default put the last weapon away so the hands are free
+    entryEnabled = true,     -- play the saved pose when the survivor enters the world
+    entryMs = 3500,          -- how long; any movement input cancels it at once
+    entryDelayMs = 400,      -- wait after the spawn fade before starting it
+    list = {
+        -- stances
+        -- (bs_emotes 'v_teamidle' is VIP-only and is left out; its clip was fixed on 19 Dec to team_idles@male_c.)
+        { id = 'easy',       emote = 'idle',       group = 'stance' },
+        { id = 'easy_f',     emote = 'idle2',      group = 'stance' },
+        { id = 'loose',      emote = 'idle6',      group = 'stance' },
+        { id = 'restless',   emote = 'idle7',      group = 'stance' },
+        { id = 'weight',     emote = 'idle5',      group = 'stance' },
+        { id = 'lookout',    emote = 'idle9',      group = 'stance' },
+        { id = 'impatient',  emote = 'impatient',  group = 'stance' },
+        { id = 'hold_arm',   emote = 'wait3',      group = 'stance' },
+        { id = 'guard',      emote = 'cop2',       group = 'stance' },
+        -- arms
+        { id = 'arms',       emote = 'crossarms',  group = 'arms' },
+        { id = 'boss',       emote = 'boss',       group = 'arms' },
+        { id = 'arms_low',   emote = 'crossarms6', group = 'arms' },
+        { id = 'arms_side',  emote = 'crossarmsside', group = 'arms' },
+        { id = 'lean_back',  emote = 'crossarms4', group = 'arms' },
+        { id = 'think',      emote = 'think',      group = 'arms' },
+        { id = 'warm',       emote = 'warmth',     group = 'arms' },
+        { id = 'nervous',    emote = 'nervous',    group = 'arms' },
+        -- gestures
+        { id = 'wave',       emote = 'wave',       group = 'gesture' },
+        { id = 'hello',      emote = 'wave9',      group = 'gesture' },
+        { id = 'salute',     emote = 'salute3',    group = 'gesture' },
+        { id = 'thumbs',     emote = 'thumbsup',   group = 'gesture' },
+        { id = 'knuckles',   emote = 'knuckles',   group = 'gesture' },
+        { id = 'slowclap',   emote = 'slowclap3',  group = 'gesture' },
+        { id = 'stretch',    emote = 'stretch',    group = 'gesture' },
+    },
 }

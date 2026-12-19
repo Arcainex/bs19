@@ -29,4 +29,10 @@ return {
     ['core.tex_busy'] = 'Already reloading the world around you...',
     ['core.tex_start'] = 'Reloading the world around you...',
     ['core.tex_done'] = 'World reloaded.',
+    ['core.stat_cmd_help'] = 'Set a custom stat (staff).',
+    ['core.stat_cmd_stat'] = 'stat id',
+    ['core.stat_cmd_value'] = 'new value',
+    ['core.stat_cmd_target'] = 'server id or plate (optional for yourself)',
+    ['core.stat_cmd_done'] = '{stat} is now {value}.',
+    ['core.stat_cmd_fail'] = 'Could not set that stat. Check the stat id, the value and the target.',
 }

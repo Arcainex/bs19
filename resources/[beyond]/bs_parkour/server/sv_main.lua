@@ -75,7 +75,7 @@ RegisterNetEvent('bs:parkour:move', function(kind, from, to)
     if not S.enabled or type(kind) ~= 'string' then return end
     local move = Parkour.Moves[kind]
     local tier = Parkour.MoveTier[kind]
-    if not move or not move.enabled or not tier then return end
+    if not move or not ParkourMoveAvailable(kind) or not tier then return end
     -- Basic moves are open to everyone; advanced ones need the level or the advanced perk
     local P3 = Parkour.Pk3 or {}
     if (P3.AdvancedMoves or {})[kind] and level(src) < (P3.advancedLevel or 3) and not PKS.HasPerk(src, Parkour.TierPerk.advanced) then return end
@@ -92,6 +92,10 @@ RegisterNetEvent('bs:parkour:move', function(kind, from, to)
     if #(here - to) > 8.0 or #(from - to) > 25.0 then return end
     if (kind == 'climb' or kind == 'climbHigh') and to.z - from.z < 0.6 then return end
     if (kind == 'vault' or kind == 'bonnet') and #(vector3(to.x, to.y, 0.0) - vector3(from.x, from.y, 0.0)) < 0.8 then return end
+    -- wall run: along a wall, not on the spot; wall grab: ends higher than it started (the catch)
+    if kind == 'wallrun' and #(vector3(to.x, to.y, 0.0) - vector3(from.x, from.y, 0.0)) < 1.2 then return end
+    if kind == 'wallgrab' and to.z - from.z < 0.5 then return end
+    if kind == 'shimmy' and #(to - from) < 0.5 then return end
 
     s.last[kind] = t
     grant(src, move.xp)
@@ -273,12 +277,23 @@ RegisterCommand('pkmeasure', function(src, args)
     TriggerClientEvent('bs:parkour:measure', src, args[1], args[2])
 end, false)
 
--- /pkcliptest <dict> <clip>: plays a clip with each flag set and reports whether the body really animates (F8)
+-- /pkcliptest [<dict> <clip>]: with no arguments it audits the whole configured clip set (which clips do not
+-- exist on this build); with a dict and clip it plays that one with each flag set and reports what it does (F8)
 RegisterCommand('pkcliptest', function(src, args)
     if src == 0 or not isAdmin(src) then return end
     TriggerClientEvent('bs:parkour:cliptest', src, args[1], args[2])
 end, false)
 
+-- /pkdebug: toggles the per-move trace on your client (F8): native climb, own clip, carry or rescue
+RegisterCommand('pkdebug', function(src)
+    if src == 0 or not isAdmin(src) then return end
+    TriggerClientEvent('bs:parkour:trace', src)
+end, false)
+
 exports('IsTrained', function(src, tier) return PKS.HasPerk(src, Parkour.TierPerk[tier or 'basic'] or 'pk_basics') end)
+
+-- true when the move is switched on (Parkour.Moves, F1 included) and v3 can perform it; false when it is off or
+-- not implemented; nil for a name bs_parkour does not know. bs_skills hides and refunds perks on false only.
+exports('MoveEnabled', function(kind) return ParkourMoveAvailable(tostring(kind)) end)
 
 exports.bs_core:RegisterModule('parkour', { side = 'server', version = '1.0.0', ready = true })

@@ -49,4 +49,7 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; f
 .counter { font-size: 24px; letter-spacing: 0.1em; color: var(--accent); background: #080807; padding: 2px 6px; border: 1px solid rgba(216, 210, 194, 0.08); text-align: right; }
 #progBlock { margin-top: 8px; }
 .meta { margin-top: 6px; font-size: 10px; color: var(--muted); letter-spacing: 0.1em; min-height: 12px; }
+/* The page loads bs_ui's theme packs for the vehicle dossier (vehicle.css); a pack may set a face on <body>,
+   so the pump and scrap overlays restate their own and look exactly as they did. */
+html[data-theme] #panel, html[data-theme] #scrap { font-family: var(--font); }
 .hint { margin-top: 6px; font-size: 12px; letter-spacing: 0.12em; color: var(--text); text-align: center; border-top: 1px solid rgba(216, 210, 194, 0.08); padding-top: 6px; }

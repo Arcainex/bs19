@@ -39,7 +39,7 @@ local dimCache = {}
 function Building.Dims(hash)
     local c = dimCache[hash]
     if c then return c[1], c[2] end
-    if not HasModelLoaded(hash) and not Building.LoadModel(hash) then return vector3(-0.5, -0.5, 0.0), vector3(0.5, 0.5, 1.0) end
+    if hash == 0 or (not HasModelLoaded(hash) and not Building.LoadModel(hash)) then return vector3(-0.5, -0.5, 0.0), vector3(0.5, 0.5, 1.0) end
     local mn, mx = GetModelDimensions(hash)
     dimCache[hash] = { mn, mx }
     return mn, mx
@@ -94,6 +94,7 @@ end
 -- Mine = I placed it or it belongs to my faction. Owner = I manage its lock and prices.
 function Building.IsMine(r)
     if r.ow ~= nil and r.ow == World.myChar then return true end
+    if r.hm ~= nil and Building.HomeMine and Building.HomeMine[r.hm] then return true end
     return r.f ~= nil and r.f == World.myFaction
 end
 function Building.IsOwner(r)
@@ -101,6 +102,7 @@ function Building.IsOwner(r)
     return r.f ~= nil and r.f == World.myFaction
 end
 
+-- Same order as the server: tier name, piece name, the name in the piece definition, then the bare id.
 function Building.LabelOf(r)
     local tier = r.t
     if tier then
@@ -108,7 +110,12 @@ function Building.LabelOf(r)
         local s = L(k)
         if s ~= k then return s end
     end
-    return L('piece.' .. r.p)
+    local key = 'piece.' .. tostring(r.p)
+    local s = L(key)
+    if s ~= key then return s end
+    local d = P[r.p]
+    if d and type(d.label) == 'string' and d.label ~= '' then return d.label end
+    return (tostring(r.p):gsub('^bs_k_', ''):gsub('_', ' '))
 end
 
 -- Interactions
@@ -149,6 +156,7 @@ local function options(r)
     end
     if d.rain then o[#o + 1] = opt(L('build.opt.water'), 'water', 'bs:building:act:water', r.id) end
     if d.respawn and mine then o[#o + 1] = opt(L('build.opt.bed'), 'heart', 'bs:building:act:bed', r.id) end
+    if d.home and mine then o[#o + 1] = opt(L('build.opt.home_lock'), 'lock', 'bs:building:act:homeLock', r.id) end
     -- stations get their own options from bs_crafting
     if d.lock and owner then
         o[#o + 1] = opt(L('build.opt.lock_code'), 'lock', 'bs:building:act:code', r.id)
@@ -224,7 +232,8 @@ local function pose(obj, r)
     else
         Building.Align(obj, x, y, r.z, h, d.pitch)
     end
-    SetEntityCollision(obj, true, true)
+    -- A claim lock is a marker on the wall, never an obstacle: with collision on it blocks the doorway it sits in.
+    if d.home then SetEntityCollision(obj, false, false) else SetEntityCollision(obj, true, true) end
     -- Frames are see-through until hammered, abandoned pieces fade.
     if not r.b then SetEntityAlpha(obj, 150, false)
     elseif r.ab then SetEntityAlpha(obj, 200, false)
@@ -239,8 +248,15 @@ local function pose(obj, r)
     end
 end
 
-local function makeObj(hash, x, y, z)
-    local obj = CreateObjectNoOffset(hash, x, y, z, false, false, false)
+-- Door pieces are local props. The building system owns the hinge.
+function Building.CreatePiece(hash, at, d)
+    local obj = CreateObjectNoOffset(hash, at.x, at.y, at.z, false, false, d.door == true)
+    if obj and obj ~= 0 and DoesEntityExist(obj) then return obj end
+end
+
+local function makeObj(hash, at, d)
+    local obj = Building.CreatePiece(hash, at, d)
+    if not obj then return nil end
     FreezeEntityPosition(obj, true)
     SetEntityInvincible(obj, true)
     return obj
@@ -254,12 +270,13 @@ local function spawn(r)
     local hash = Building.ModelFor(r.p, r.t)
     if not Building.LoadModel(hash) then return end
     if not World.pieces[r.id] or World.ents[r.id] then return end
-    local obj = makeObj(hash, r.x, r.y, r.z)
+    local obj = makeObj(hash, r, d)
+    if not obj then SetModelAsNoLongerNeeded(hash); return end
     World.ents[r.id] = obj
     local parts = Building.PartOffsets(r.p, r.t)
     if parts and #parts > 1 then
         local list = {}
-        for i = 2, #parts do list[#list + 1] = makeObj(hash, r.x, r.y, r.z) end
+        for i = 2, #parts do list[#list + 1] = makeObj(hash, r, d) end
         World.extra[r.id] = list
     end
     SetModelAsNoLongerNeeded(hash)

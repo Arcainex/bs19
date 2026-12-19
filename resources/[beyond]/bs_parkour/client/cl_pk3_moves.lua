@@ -8,6 +8,20 @@ PK3 = {}
 local T = Parkour.Tuning
 local P3 = Parkour.Pk3 or {}
 
+-- Move trace (/pkdebug, admin): one F8 line per move saying how the ped was moved -
+--   NATIVE      GTA's climb task moved it by the clip's root motion (no script position)
+--   CLIP+CARRY  our clip played and the script set the position every frame, then snapped it to the target
+--   CARRY       no clip, the script set the position (the auto step)
+--   LEFT TO GTA Space was not taken, the game's own jump decided
+--   DECLINED    nothing happened, the ped was handed back
+--   RESCUE      the ped showed no animation and was put back under the engine (tasks cleared or a short
+--               ragdoll - never a position change)
+PK.trace = false
+function PK.Trace(kind, how, detail)
+    if not (PK.trace or Parkour.Settings.debug) then return end
+    print(('^5[bs_parkour] %s -> %s^7  %s'):format(tostring(kind), how, detail or ''))
+end
+
 -- Perks and level, refreshed by cl_pk3_main
 PK.perks, PK.level = {}, 0
 function PK.Has(id) return PK.perks[id] == true end
@@ -83,20 +97,28 @@ local function loadDict(dict)
 end
 PK.LoadDict = loadDict
 
-function PK.AnimFor(kind)
+function PK.PackAvailable(pack)
+    return pack.dict and (not pack.optional or DoesAnimDictExist(pack.dict))
+end
+
+-- probe = answer without remembering the answer. A report must never write this cache: loadDict only
+-- waits a second, so a dict asked for while the game is still streaming can fail, and a remembered
+-- failure switches the move off for the rest of the session (PK.Play gives up on a false result).
+-- PK.AnimReport clears the cache after it runs for the same reason; a probe does not fill it at all.
+function PK.AnimFor(kind, probe)
     if resolved[kind] ~= nil then return resolved[kind] end
     local list = {}
     for _, pack in ipairs(Parkour.CustomAnims or {}) do
-        if pack.dict and pack.clips and pack.clips[kind] then list[#list + 1] = { dict = pack.dict, clip = pack.clips[kind] } end
+        if PK.PackAvailable(pack) and pack.clips and pack.clips[kind] then list[#list + 1] = { dict = pack.dict, clip = pack.clips[kind] } end
     end
     for _, a in ipairs(Parkour.Anims[kind] or {}) do list[#list + 1] = a end
     for _, a in ipairs(list) do
         if loadDict(a.dict) and GetAnimDuration(a.dict, a.clip) > 0.0 then
-            resolved[kind] = a
+            if not probe then resolved[kind] = a end
             return a
         end
     end
-    resolved[kind] = false
+    if not probe then resolved[kind] = false end
     return false
 end
 
@@ -110,6 +132,12 @@ function PK.Play(ped, kind, loop, rate)
     if not PK.Live() then return false end
     local flag = loop and 1 or 2
     TaskPlayAnim(ped, a.dict, a.clip, 6.0, 3.0, -1, flag, rate or 0.0, false, false, false)
+    local deadline = GetGameTimer() + (Parkour.Pk3.confirmMs or 250)
+    while PK.Live() and not IsEntityPlayingAnim(ped, a.dict, a.clip, 3) and GetGameTimer() < deadline do Wait(0) end
+    if not PK.Live() or not IsEntityPlayingAnim(ped, a.dict, a.clip, 3) then
+        StopAnimTask(ped, a.dict, a.clip, 3.0)
+        return false
+    end
     playing[kind] = { a = a, flag = flag, rate = rate or 0.0 }
     return true
 end
@@ -131,6 +159,7 @@ end
 
 -- Every clip a move has used, for the watchdog
 local used3 = {}
+function PK3.MarkUsed(a) used3[a.dict .. '/' .. a.clip] = a end
 function PK.KnownClips()
     local out = {}
     for _, a in pairs(resolved) do if a then out[#out + 1] = a end end
@@ -143,7 +172,10 @@ local function setState(kind)
 end
 
 -- Longest a move may run before the watchdog cancels it (ms). Obstacle moves raise it to their own timeout.
-PK.MaxMs = { vault = 3500, climb = 4000, climbHigh = 4500, bonnet = 4500, step = 1200, slide = 2500, roll = 2000, walljump = 2000 }
+-- roll leaves headroom over its own clip window (PK.Roll runs for the clip's length, up to 2000 ms)
+-- ledge keeps raising PK.expectMs while it hangs, so its own figure only covers the catch
+PK.MaxMs = { vault = 3500, climb = 4000, climbHigh = 4500, bonnet = 4500, step = 1200, slide = 2500, roll = 2800, walljump = 2000,
+             ledge = 3000, wallgrab = 3000, wallrun = 3000 }
 
 -- Only the thread that owns the current move may touch the ped. A cancelled move's thread sees Live() == false and stops.
 function PK.Live() return PK.thread ~= nil and coroutine.running() == PK.thread end
@@ -182,11 +214,18 @@ function PK.Cleanup(hard)
     if PK.ragdoll ~= nil then SetPedCanRagdoll(ped, PK.ragdoll) PK.ragdoll = nil end
     if hard then
         SetEntityCollision(ped, true, true)
-        if not IsPedInAnyVehicle(ped, false) then ClearPedTasks(ped) end
+        -- a ped cancelled in mid-air (a ledge hang, a wall run) gets a short ragdoll: a cleared task in the air
+        -- is itself the bind pose
+        local G = P3.Guard or {}
+        if not IsPedInAnyVehicle(ped, false) and GetEntityHeightAboveGround(ped) > (G.airHeight or 1.2)
+           and G.ragdollRescue ~= false and not IsEntityDead(ped) then
+            SetPedCanRagdoll(ped, true)
+            SetPedToRagdoll(ped, G.ragdollMs or 700, G.ragdollMs or 700, 0, true, true, false)
+        elseif not IsPedInAnyVehicle(ped, false) then ClearPedTasks(ped) end
         local v = GetEntityVelocity(ped)
         SetEntityVelocity(ped, 0.0, 0.0, math.min(v.z, 0.0))
     end
-    PK.busy, PK.move, PK.startedAt, PK.expectMs = false, nil, nil, nil
+    PK.busy, PK.move, PK.startedAt, PK.expectMs, PK.committed = false, nil, nil, nil, nil
     PK.endedAt = GetGameTimer()
     setState(nil)
 end
@@ -201,7 +240,7 @@ function PK.CanStart(ped, airborne)
 end
 
 -- Moves that may start just after leaving the ground (coyote time, buffered jump) or in the air
-local AIR_OK = { roll = true, vault = true, climb = true, climbHigh = true, bonnet = true }
+local AIR_OK = { roll = true, vault = true, climb = true, climbHigh = true, bonnet = true, ledge = true, wallgrab = true, wallrun = true }
 
 -- Runs a move in its own thread. busy is taken right away so a second key press cannot start another one,
 -- and whatever happens inside (error, early return, forgotten End) the ped is restored afterwards.
@@ -239,7 +278,7 @@ function PK.End(kind, ok, from, quiet)
     if PK.colOff then PK.SetCollision(ped, true) end
     if PK.frozen then FreezeEntityPosition(ped, false) PK.frozen = nil end
     if PK.ragdoll ~= nil then SetPedCanRagdoll(ped, PK.ragdoll) PK.ragdoll = nil end
-    PK.move, PK.expectMs = nil, nil
+    PK.move, PK.expectMs, PK.committed = nil, nil, nil
     PK.endedAt = GetGameTimer()
     setState(nil)
     if quiet then return end
@@ -265,13 +304,14 @@ end
 
 function PK.Slide()
     local ped = PlayerPedId()
-    if not PK.Spend('slide') then return end
+    if not PK.CanAfford('slide') then return end
     PK.Begin('slide')
     local from = GetEntityCoords(ped)
     local fwd = Detect.Flat(GetEntityForwardVector(ped))
     local dur = T.slideSeconds * 1000 * (PK.Has('pk_long_slide') and 1.35 or 1.0)
     local speed = T.slideSpeed / PK.Slow()
     if not PK.Play(ped, 'slide', true) then return end
+    if not PK.Spend('slide') then PK.Stop(ped, 'slide') return end
     local start = GetGameTimer()
     while PK.Live() and GetGameTimer() - start < dur do
         local k = 1.0 - (GetGameTimer() - start) / dur * 0.6
@@ -293,10 +333,18 @@ function PK.Roll()
     local from = GetEntityCoords(ped)
     local fwd = Detect.Flat(GetEntityForwardVector(ped))
     if not PK.Play(ped, 'roll', false) then return end
+    -- Hold the clip for as long as it actually lasts, not a flat 600 ms: land_roll is longer than that,
+    -- so the old window blended the roll out partway through. The forward push keeps its original
+    -- 600 ms, the rest of the time only lets the clip finish.
+    local a = PK.AnimFor('roll')
+    local dur = a and GetAnimDuration(a.dict, a.clip) or 0.0
+    local ms = math.floor(math.max(600, math.min(2000, dur * 1000)))
     local start = GetGameTimer()
-    while PK.Live() and GetGameTimer() - start < 600 do
-        local v = GetEntityVelocity(ped)
-        SetEntityVelocity(ped, fwd.x * 4.0, fwd.y * 4.0, v.z)
+    while PK.Live() and GetGameTimer() - start < ms do
+        if GetGameTimer() - start < 600 then
+            local v = GetEntityVelocity(ped)
+            SetEntityVelocity(ped, fwd.x * 4.0, fwd.y * 4.0, v.z)
+        end
         Wait(0)
     end
     PK.Stop(ped, 'roll')
@@ -306,14 +354,16 @@ end
 -- Kick off a wall ahead that is too high to climb (advanced). The engine owns the jump and the fall.
 function PK.WallUp(info)
     local ped = PlayerPedId()
-    if not PK.Spend('walljump') then return end
+    if not PK.CanAfford('walljump') then return end
     PK.Begin('walljump')
     local from = GetEntityCoords(ped)
     local n = info.normal
-    face(ped, -n)
     if not PK.Play(ped, 'walljump', false) then return end
-    local push = T.wallJumpPush or 4.0
-    local lift = (T.wallJumpLift or 4.0) / PK.Slow()
+    if not PK.Spend('walljump') then PK.Stop(ped, 'walljump') return end
+    face(ped, -n)
+    local spring = PK.Has('pk_spring_heels') and (T.springHeelsMult or 1.25) or 1.0
+    local push = (T.wallJumpPush or 4.0) * spring
+    local lift = (T.wallJumpLift or 4.0) * spring / PK.Slow()
     SetEntityVelocity(ped, n.x * push, n.y * push, lift)
     local started = GetGameTimer()
     while PK.Live() and GetGameTimer() - started < 450 do Wait(0) end
@@ -455,35 +505,108 @@ local function overPath(S, info, apex, inMark, outMark)
 end
 
 -- GTA's own climb, for when our clip cannot start (or the safe mode setting). Assumes Begin was called.
-function PK3.Native(kind, from, info)
+-- A TaskClimb that finds no hand-hold (a prop edge the engine will not take) can leave the ped holding a
+-- climb task with nothing animating: the bind pose. The ped is watched for that while the climb runs, and
+-- when the climb never starts the ped is handed straight back - its tasks are only touched if it is
+-- really stuck, and never while it is airborne, because clearing a task in mid-air is a bind pose itself.
+--
+-- The climb itself is never moved by script here: GTA's climb task moves the ped by the clip's own root
+-- motion. Nothing in this function sets a position. The only things it may do to the ped are give it the
+-- task, and - when the ped is really stuck (bind pose, or a skeleton that has stopped) - PK3.Repair, which
+-- clears tasks or ragdolls and never moves the ped either.
+-- adopted = GTA started this climb itself (the player's own jump found a hand-hold): no task is given,
+-- the climb is only watched, so it is exactly the game's own move.
+function PK3.Native(kind, from, info, adopted)
     local ped = PlayerPedId()
-    if info and info.normal and GetFollowPedCamViewMode() ~= 4 then
-        SetEntityHeading(ped, GetHeadingFromVector_2d(-info.normal.x, -info.normal.y))
-    end
+    -- Native movement owns physics, including the ability to fall off an obstacle.
+    if PK.ragdoll ~= nil then SetPedCanRagdoll(ped, PK.ragdoll) PK.ragdoll = nil end
     local function started() return IsPedClimbing(ped) or IsPedVaulting(ped) end
-    TaskClimb(ped, false)
-    local by = GetGameTimer() + 350
-    while PK.Live() and not started() and GetGameTimer() < by do Wait(0) end
-    if not PK.Live() then return end
-    if not started() then
-        TaskClimb(ped, false)
-        by = GetGameTimer() + 300
-        while PK.Live() and not started() and GetGameTimer() < by do Wait(0) end
-        if not PK.Live() then return end
+    local t0 = GetGameTimer()
+    local how = adopted and 'NATIVE (GTA started it, no task given)' or 'NATIVE (TaskClimb)'
+    local going = started()
+    if not going then
+        -- face the obstacle only on the ground: turning a ped in the air or mid-climb is a visible snap
+        if info and info.normal and GetFollowPedCamViewMode() ~= 4 and not IsEntityInAir(ped) and not IsPedFalling(ped) then
+            SetEntityHeading(ped, GetHeadingFromVector_2d(-info.normal.x, -info.normal.y))
+        end
+        for _ = 1, math.max(1, P3.nativeTries or 2) do
+            -- never re-task a ped GTA is already climbing: a second climb task restarts the climb from
+            -- wherever the ped is now, which reads as a jump straight onto the top
+            if started() then going = true break end
+            TaskClimb(ped, false)
+            local by = GetGameTimer() + (P3.nativeStartMs or 350)
+            while PK.Live() and not started() and GetGameTimer() < by do Wait(0) end
+            if not PK.Live() then return end
+            if started() then going = true break end
+        end
     end
-    local t = GetGameTimer() + math.floor(2200 * PK.Slow())
-    while PK.Live() and GetGameTimer() < t and (IsPedClimbing(ped) or IsPedVaulting(ped)) do Wait(0) end
+    if not going then
+        PK.Trace(kind, 'DECLINED', 'GTA found nothing to climb, ped handed back untouched')
+        PK.End(kind, false, from, true)
+        if IsPedClimbing(ped) or IsPedVaulting(ped) or PK3.IsTPose(ped) then
+            print(('^1[bs_parkour] climb task left the ped with no animation, %s^7'):format(PK3.Repair(ped)))
+        end
+        return
+    end
+    local startMs = GetGameTimer() - t0
+    -- watch the climb to its end. A long climb is not a stuck climb: past nativeMaxMs the ped is only
+    -- touched if it really shows no animation, and past nativeHardMs it is handed back with its task intact.
+    local soft = GetGameTimer() + math.floor((P3.nativeMaxMs or 2200) * PK.Slow())
+    local hard = GetGameTimer() + math.floor((P3.nativeHardMs or 4000) * PK.Slow())
+    PK.expectMs = (GetGameTimer() - (PK.startedAt or t0)) + (hard - GetGameTimer()) + 600
+    local deadSince, stillSince = nil, nil
+    local G = P3.Guard or {}
+    while PK.Live() and GetGameTimer() < hard and started() do
+        local now = GetGameTimer()
+        if PK3.IsTPose(ped) then
+            deadSince = deadSince or now
+            if now - deadSince >= (P3.nativeTposeMs or 250) then
+                PK.End(kind, false, from, true)
+                local fix = PK3.Repair(ped)
+                print(('^1[bs_parkour] the GTA climb held the ped in a T-pose, %s^7'):format(fix))
+                return
+            end
+        else
+            deadSince = nil
+        end
+        -- past the normal length, a skeleton that has stopped moving is the other stuck sign
+        if now >= soft and PK3.Frozen(ped, now, G.frozenWindowMs, G.frozenTol) then
+            stillSince = stillSince or now
+            if now - stillSince >= (G.frozenMs or 700) then
+                PK.End(kind, false, from, true)
+                local fix = PK3.Repair(ped)
+                print(('^1[bs_parkour] the GTA climb stopped animating, %s^7'):format(fix))
+                return
+            end
+        else
+            stillSince = nil
+        end
+        Wait(0)
+    end
     if not PK.Live() then return end
-    if IsPedClimbing(ped) or IsPedVaulting(ped) then ClearPedTasks(ped) end
-    local ok = #(GetEntityCoords(ped) - from) > 0.8
-    if ok then PK.Spend(kind) end
+    local moved = #(GetEntityCoords(ped) - from)
+    if started() then
+        -- still animating at the hard limit: leave the game's task alone, it finishes on its own
+        PK.Trace(kind, how, ('still climbing after %d ms, handed back with its task intact'):format(GetGameTimer() - t0))
+        PK.End(kind, false, from, true)
+        return
+    end
+    local ok = moved > 0.8
+    -- a climb GTA started itself was already done when we saw it: charge it only if it is affordable
+    if ok and (not adopted or PK.Stamina() >= PK.Cost(kind)) then PK.Spend(kind) end
+    PK.Trace(kind, how, ('started in %d ms, ran %d ms, root motion moved the ped %.2f m%s')
+        :format(startMs, GetGameTimer() - t0, moved, ok and '' or ' (too little, no XP)'))
     PK.End(kind, ok, from)
+    if PK3.IsTPose(ped) then
+        local fix = PK3.Repair(ped)
+        print(('^1[bs_parkour] bind pose after the GTA climb, %s^7'):format(fix))
+    end
 end
 
-function PK3.NativeMove(kind, info)
-    if not PK.CanAfford(kind) then return end
+function PK3.NativeMove(kind, info, adopted)
+    if not adopted and not PK.CanAfford(kind) then return end
     PK.Begin(kind)
-    PK3.Native(kind, GetEntityCoords(PlayerPedId()), info)
+    PK3.Native(kind, GetEntityCoords(PlayerPedId()), info, adopted)
 end
 
 local function firstPerson() return GetFollowPedCamViewMode() == 4 end
@@ -500,6 +623,63 @@ end
 function PK3.IsTPose(ped)
     local l, r = PK3.Hands(ped)
     return math.abs(l.x) > 0.55 and math.abs(r.x) > 0.55 and l.z > 0.2 and r.z > 0.2 and (l.x * r.x) < 0
+end
+
+-- A ped with no animation on it has a skeleton that does not move at all. Even standing idle, breathing
+-- moves the hands a few millimetres every tenth of a second, so two samples that are identical mean
+-- nothing is playing. This catches a held frame and a dead task, which the bind-pose test alone misses.
+-- The verdict is kept between samples, so a guard that looks more often than the sample window still
+-- sees one steady answer instead of alternating.
+local lastHands, lastHandsAt, lastStill = nil, 0, false
+function PK3.Frozen(ped, now, windowMs, tol)
+    windowMs = windowMs or 300
+    if not lastHands or now - lastHandsAt > windowMs * 4 then
+        local l, r = PK3.Hands(ped)
+        lastHands, lastHandsAt, lastStill = { l = l, r = r }, now, false
+        return false                                  -- first sample: no answer yet
+    end
+    if now - lastHandsAt < windowMs then return lastStill end
+    local l, r = PK3.Hands(ped)
+    local moved = math.max(#(l - lastHands.l), #(r - lastHands.r))
+    lastHands, lastHandsAt = { l = l, r = r }, now
+    lastStill = moved < (tol or 0.004)
+    return lastStill
+end
+
+-- "the ped is in a state with no animation on it", and which test said so. Two bone reads plus at most
+-- one native call, cheap enough for the guard thread to run every 50 ms.
+function PK3.DeadPose(ped, now, G)
+    if PK3.IsTPose(ped) then return 'bind pose', 'pose' end
+    local c = PK3.clip
+    if c and PK.busy and PK.committed and not IsEntityPlayingAnim(ped, c.dict, c.clip, 3) then
+        return ('clip %s/%s stopped'):format(c.dict, c.clip), 'pose'
+    end
+    G = G or {}
+    if G.frozenTest ~= false and PK3.Frozen(ped, now, G.frozenWindowMs, G.frozenTol) then
+        return 'skeleton still', 'frozen'
+    end
+    return nil
+end
+function PK3.NoAnim(ped) return PK3.DeadPose(ped, GetGameTimer(), P3.Guard) ~= nil end
+
+-- Puts a ped that is in no animation state back under the engine's control. On the ground clearing the
+-- tasks is enough. In the air it is not: a cleared task with ragdoll switched off is itself a bind pose,
+-- so a short ragdoll is used instead, which GTA always recovers from with a get-up.
+function PK3.Repair(ped)
+    local G = P3.Guard or {}
+    if PK.ragdoll ~= nil then SetPedCanRagdoll(ped, PK.ragdoll) PK.ragdoll = nil end
+    local air = IsEntityInAir(ped) or IsPedFalling(ped) or IsPedInParachuteFreeFall(ped)
+                or GetEntityHeightAboveGround(ped) > (G.airHeight or 1.2)
+    if air and G.ragdollRescue ~= false then
+        SetPedCanRagdoll(ped, true)
+        local ms = G.ragdollMs or 700
+        SetPedToRagdoll(ped, ms, ms, 0, true, true, false)
+        PK.Trace(PK.move or 'none', 'RESCUE', 'no animation on the ped: short ragdoll, position untouched')
+        return 'short ragdoll'
+    end
+    ClearPedTasks(ped)
+    PK.Trace(PK.move or 'none', 'RESCUE', 'no animation on the ped: tasks cleared, position untouched')
+    return 'tasks cleared'
 end
 
 -- Clips that really animate the whole body when played on their own. move_climb clips are made for
@@ -537,7 +717,7 @@ function PK3.Perform(kind, info, slots, buildPath, fallback)
     PK.Begin(kind)
     local from = GetEntityCoords(ped)
     local function giveUp(why)
-        if Parkour.Settings.debug then print(('^3[bs_parkour] %s: %s^7'):format(kind, why)) end
+        PK.Trace(kind, fallback == 'native' and 'to NATIVE' or 'DECLINED', why)
         if fallback == 'native' then return PK3.Native(kind, from, info) end
         PK.End(kind, false, from, true)
     end
@@ -581,6 +761,7 @@ function PK3.Perform(kind, info, slots, buildPath, fallback)
 
     -- 2) committed: stamina once, then carry the ped
     PK.Spend(kind)
+    PK.committed = true
     local slow = PK.Slow()
     local total = 0
     for _, s in ipairs(seq) do s.ms = math.floor(s.ms * slow) total = total + s.ms end
@@ -597,20 +778,20 @@ function PK3.Perform(kind, info, slots, buildPath, fallback)
     local start = GetGameTimer()
     local deadline = start + total + (P3.timeoutPadMs or 600)
     local idx, idxEnd, switchedAt = 1, seq[1].ms, start
-    local rushAt, rushT0, retries = nil, 0.0, P3.retries or 1
+    local retries = P3.retries or 1
     while PK.Live() do
         local now = GetGameTimer()
         local el = now - start
-        if idx < #seq and el >= idxEnd and not rushAt then
+        if idx < #seq and el >= idxEnd then
             idx = idx + 1
             playClip(ped, seq[idx])
             if slow > 1.0 then SetEntityAnimSpeed(ped, seq[idx].dict, seq[idx].clip, 1.0 / slow) end
             idxEnd, switchedAt = idxEnd + seq[idx].ms, now
         end
         local cur = seq[idx]
-        local t = rushAt and (rushT0 + (1.0 - rushT0) * math.min(1.0, (now - rushAt) / 150.0)) or math.min(1.0, el / total)
-        -- the engine dropped the clip: restart it at the right phase once, then finish quickly
-        if not rushAt and now - switchedAt > 200 and not IsEntityPlayingAnim(ped, cur.dict, cur.clip, 3) then
+        local t = math.min(1.0, el / total)
+        -- Retry an interrupted clip once, then return control without awarding a completed move.
+        if now - switchedAt > 200 and not IsEntityPlayingAnim(ped, cur.dict, cur.clip, 3) then
             if retries > 0 then
                 retries = retries - 1
                 playClip(ped, cur)
@@ -618,11 +799,12 @@ function PK3.Perform(kind, info, slots, buildPath, fallback)
                 SetEntityAnimCurrentTime(ped, cur.dict, cur.clip, math.max(0.0, math.min(0.98, (el - segStart) / cur.ms)))
                 switchedAt = now
             else
-                rushAt, rushT0 = now, t
+                PK.Trace(kind, 'DECLINED', ('clip %s/%s dropped twice, cancelled where the ped is, no snap'):format(cur.dict, cur.clip))
+                return PK.End(kind, false, from, true)
             end
         end
         local p = path(t)
-        SetEntityCoordsNoOffset(ped, p.x, p.y, p.z, false, false, false)
+        SetEntityCoordsNoOffset(ped, p.x, p.y, p.z, true, true, false)
         SetEntityVelocity(ped, 0.0, 0.0, 0.0)
         if align then
             local d = ((wantH - startH + 540.0) % 360.0) - 180.0
@@ -634,8 +816,11 @@ function PK3.Perform(kind, info, slots, buildPath, fallback)
     end
     if not PK.Live() then return end
     -- 3) land on the checked spot, collision back, clip out
-    SetEntityCoordsNoOffset(ped, target.x, target.y, target.z + 0.02, false, false, false)
+    local snap = #(GetEntityCoords(ped) - vector3(target.x, target.y, target.z + 0.02))
+    SetEntityCoordsNoOffset(ped, target.x, target.y, target.z + 0.02, true, true, false)
     PK.SetCollision(ped, true)
+    PK.Trace(kind, 'CLIP+CARRY', ('%s/%s, script set the position for %d ms, final snap %.2f m')
+        :format(first.dict, first.clip, GetGameTimer() - start, snap))
     PK.End(kind, true, from)
 end
 
@@ -689,28 +874,104 @@ function PK3.Step(info)
     PK.expectMs = ms + 800
     local start = GetGameTimer()
     while PK.Live() do
-        local t = math.min(1.0, (GetGameTimer() - start) / ms)
+        local now = GetGameTimer()
+        local t = math.min(1.0, (now - start) / ms)
+        -- the step plays no clip at all, so the engine's own locomotion has to survive the carry.
+        -- If it does not, the step is dropped at once and the ped walks up the obstacle instead.
+        if P3.stepRepair ~= false and now - start > (P3.stepPoseMs or 80) and PK3.IsTPose(ped) then
+            PK.End('step', false, from, true)
+            print(('^1[bs_parkour] step left the ped with no animation, %s^7'):format(PK3.Repair(ped)))
+            return
+        end
         local p = path(t)
-        SetEntityCoordsNoOffset(ped, p.x, p.y, p.z, false, false, false)
+        SetEntityCoordsNoOffset(ped, p.x, p.y, p.z, true, true, false)
         if t >= 1.0 then break end
         Wait(0)
     end
     if not PK.Live() then return end
+    PK.Trace('step', 'CARRY', ('no clip, script set the position %.2f m up over %d ms (Parkour.Pk3.autoStep)')
+        :format(top - from.z, ms))
     PK.End('step', true, from, true)
+    if P3.stepRepair ~= false and PK3.IsTPose(ped) then PK3.Repair(ped) end
 end
 
--- Clip lists for the debug menu and the animation check
+-- Moves v3 can really perform (shared/sh_moves.lua, also read by the server). A move that is not listed has
+-- no code path in this version: its config entry and clips are never reached. Ledge hang, shimmy, wall grab
+-- and wall run live in cl_pk3_ledge.lua (18 Dec 2026). The clip check and the startup report read this
+-- table, so a move with no implementation cannot look healthy in either of them.
+PK3.Implemented = ParkourImplemented
+
+-- The candidate lists a v3 obstacle move would hand to PK3.Perform, without running anything.
+-- nil = the move does not take its clips from the Pk3 tables (it uses Parkour.Anims instead).
+function PK3.SlotsFor(kind)
+    local own = PK3.LedgeSlots and PK3.LedgeSlots(kind)
+    if own then return own end
+    if kind == 'vault' then return { PK3.VaultClips(false) } end
+    if kind == 'climb' then return { PK3.ClimbClips(T.climbMax or 2.4, false) } end
+    if kind == 'climbHigh' then return { PK3.ClimbClips(2.95, false) } end
+    if kind == 'bonnet' then
+        local out = {}
+        for _, c in ipairs((P3.BonnetClips or {}).l or {}) do out[#out + 1] = { { dict = 'move_climb', clip = c } } end
+        if #out > 0 then return out end
+    end
+    return nil
+end
+
+-- What a move will actually do on this build, as a short verdict plus one line of detail. Only reads:
+-- dicts are requested (PK3.Resolve), no task is ever given to the ped, so it is safe to call anywhere.
+--   off     the move is switched off in the config
+--   dead    the move has no code path in v3
+--   carry   no clip at all, the ped is carried (the auto step)
+--   clip    it plays this clip of its own
+--   native  it hands the obstacle to GTA's own climb task
+--   none    nothing it could play exists on this build
+function PK3.Plan(kind)
+    local m = Parkour.Moves[kind]
+    if not m or not m.enabled then return 'off', 'switched off in Parkour.Moves' end
+    if not PK3.Implemented[kind] then return 'dead', 'no code path in v3, the config entry is never reached' end
+    -- ledge, shimmy, wall grab, wall run: their own clips (Parkour.Pk3.Ledge), never GTA's climb task
+    if PK3.LedgePlan then
+        local how, why = PK3.LedgePlan(kind)
+        if how then return how, why end
+    end
+    if kind == 'step' then
+        if not P3.autoStep then return 'off', 'Parkour.Pk3.autoStep is off, GTA walks or jumps up small steps' end
+        return 'carry', 'no clip, the ped is carried up the obstacle'
+    end
+    if (kind == 'vault' or kind == 'climb') and not P3.ownVaultClimb then
+        return 'native', "GTA's own climb task (Parkour.Pk3.ownVaultClimb is off)"
+    end
+    local slots = PK3.SlotsFor(kind)
+    if slots then
+        local first, ok = slots[1] or {}, {}
+        for _, c in ipairs(first) do if PK3.FlagFor(c) ~= nil then ok[#ok + 1] = c end end
+        local good = PK3.Resolve(ok)
+        if good then return 'clip', good.dict .. '/' .. good.clip end
+        local any = PK3.Resolve(first)
+        if any then
+            return 'native', ("GTA's own climb task: %s/%s exists but is not in Parkour.Pk3.Standalone"):format(any.dict, any.clip)
+        end
+        return 'none', 'none of its configured clips exist on this build'
+    end
+    local a = PK.AnimFor(kind, true)
+    if a then return 'clip', a.dict .. '/' .. a.clip end
+    return 'none', 'no clip in Parkour.Anims resolved on this build'
+end
+
+-- Clip lists for the debug menu and the animation check. move = the move the list belongs to, so a
+-- failing clip can be reported with its owner instead of a bare band name.
 function PK3.DebugSets()
-    local out = { { id = 'vault', cands = PK3.VaultClips(false) } }
+    local out = { { id = 'vault', move = 'vault', cands = PK3.VaultClips(false) } }
     for _, b in ipairs(P3.ClimbBands or {}) do
         local id = ('climb_%d'):format(math.floor(b.label * 100 + 0.5))
         local c = list(b.dict or 'move_climb', b.stand)
         for _, x in ipairs(list(b.dict or 'move_climb', b.run)) do c[#c + 1] = x end
-        out[#out + 1] = { id = id, cands = c }
+        out[#out + 1] = { id = id, move = b.label >= 2.5 and 'climbHigh' or 'climb', cands = c }
     end
     for side, set in pairs(P3.BonnetClips or {}) do
-        out[#out + 1] = { id = 'bonnet_' .. side, cands = list('move_climb', set) }
+        out[#out + 1] = { id = 'bonnet_' .. side, move = 'bonnet', cands = list('move_climb', set) }
     end
+    for _, s in ipairs(PK3.LedgeDebugSets and PK3.LedgeDebugSets() or {}) do out[#out + 1] = s end
     table.sort(out, function(a, b) return a.id < b.id end)
     return out
 end
@@ -724,7 +985,7 @@ function PK.AnimReport()
     for _, kind in ipairs(kinds) do
         local l = {}
         for _, pack in ipairs(Parkour.CustomAnims or {}) do
-            if pack.dict and pack.clips and pack.clips[kind] then l[#l + 1] = { dict = pack.dict, clip = pack.clips[kind], custom = true } end
+            if PK.PackAvailable(pack) and pack.clips and pack.clips[kind] then l[#l + 1] = { dict = pack.dict, clip = pack.clips[kind], custom = true } end
         end
         for _, a in ipairs(Parkour.Anims[kind]) do l[#l + 1] = a end
         for _, a in ipairs(l) do

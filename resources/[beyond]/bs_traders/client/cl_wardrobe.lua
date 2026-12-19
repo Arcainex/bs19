@@ -269,9 +269,26 @@ end
 
 -- Opening and closing
 
--- Restore the original outfit.
+local function snapshotForPed()
+    if shop.snapshotPed == PlayerPedId() then return shop.snapshot end
+end
+
+exports('WardrobeSaveSnapshot', function()
+    if shop.open then return snapshotForPed() end
+end)
+
+local function beginFitting()
+    local subject = PlayerPedId()
+    local ok, snapshot = pcall(function() return exports.bs_core:CaptureOutfit(true) end)
+    if not ok or not snapshot then return false end
+    shop.snapshot, shop.snapshotPed = snapshot, subject
+    TriggerEvent('bs:emotes:outfitApplying', subject, snapshot)
+    return true
+end
+
+-- Restore the original outfit only to the survivor who entered the fitting.
 local function restore()
-    if shop.snapshot then
+    if snapshotForPed() then
         pcall(function() exports.bs_core:ApplyOutfit(PlayerPedId(), shop.snapshot) end)
     end
 end
@@ -326,8 +343,10 @@ function OpenWardrobe(npcId)
     shop.gender = genderOf(ped())
 
     -- Snapshot before anything is previewed. Everything depends on this.
-    local ok, snap = pcall(function() return exports.bs_core:CaptureOutfit() end)
-    shop.snapshot = ok and snap or nil
+    if not beginFitting() then
+        shop.open, shop.npcId = false, nil
+        return say(L('trd.cant_shop', { why = L('trd.timeout') }))
+    end
 
     local cats = enumerate(result.categories)
 
@@ -617,8 +636,10 @@ RegisterCommand('wardrobetest', function()
     shop.autoArms = true
     shop.gender = genderOf(ped())
 
-    local ok, snap = pcall(function() return exports.bs_core:CaptureOutfit() end)
-    shop.snapshot = ok and snap or nil
+    if not beginFitting() then
+        shop.open, shop.npcId = false, nil
+        return say(L('trd.cant_shop', { why = L('trd.timeout') }))
+    end
 
     send({
         action = 'wardrobe', state = 'open',

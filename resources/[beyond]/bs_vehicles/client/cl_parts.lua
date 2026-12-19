@@ -52,7 +52,7 @@ end
 function Wear.Snapshot()
     if not wear then return nil end
     local out = {}
-    for id, value in pairs(wear) do out[id] = value end
+    for id, value in pairs(wear) do if type(value) == 'number' then out[id] = value end end
     return out
 end
 
@@ -62,7 +62,7 @@ function Wear.Failed(id) return failed(id) end
 -- Replaces the wear table in place. wear is a local captured on entry
 function Wear.Apply(newParts)
     if not wear or type(newParts) ~= 'table' then return false end
-    for id, value in pairs(newParts) do wear[id] = value end
+    for id, value in pairs(newParts) do if type(value) == 'number' then wear[id] = value end end
     return true
 end
 
@@ -277,6 +277,8 @@ CreateThread(function()
             local power = (E.enginePowerFloor or 0.45)
                 + (1.0 - (E.enginePowerFloor or 0.45)) * engine
             if failed('engine') then power = power * 0.6 end
+            -- Overheating and turbo lag (cl_scavenge.lua); 1.0 while Vehicles.Parts.enabled is off
+            if VehPartsPowerMult then power = power * VehPartsPowerMult() end
             safe(SetVehicleEnginePowerMultiplier, vehicle, (power - 1.0) * 100.0)
 
             -- A failed engine occasionally misses a beat: worn cars are unreliable, never faster.
@@ -389,7 +391,53 @@ end)
 
 local diagnosing = false
 
--- Takes a few seconds under the bonnet. Returns the numbers so the caller can show them.
+Wear.Poses = {
+    bonnet   = { dict = 'mini@repair', clip = 'fixing_a_ped', bonnet = true },        -- engine bay, bonnet up
+    stand    = { dict = 'mini@repair', clip = 'fixing_a_ped' },
+    wheel    = { dict = 'amb@medic@standing@tendtodead@base', clip = 'base' },         -- kneeling at a wheel
+    under    = { dict = 'anim@amb@clubhouse@tutorial@bkr_tut_ig3@', clip = 'machinic_loop_mechandplayer' }, -- crouched, looking underneath
+    overhead = { dict = 'amb@prop_human_movie_bulb@base', clip = 'base' },             -- reaching up under a raised car
+}
+
+--- Where the player stands picks the look: at the nose the engine bay, at a wheel kneeling, elsewhere crouched.
+function Wear.PoseFor(vehicle)
+    if not vehicle or not DoesEntityExist(vehicle) then return 'bonnet' end
+    local at = GetEntityCoords(PlayerPedId())
+    local rel = GetOffsetFromEntityGivenWorldCoords(vehicle, at.x, at.y, at.z)
+    local minDim, maxDim = GetModelDimensions(GetEntityModel(vehicle))
+    if rel.y > maxDim.y - 0.7 then return 'bonnet' end
+    local length = maxDim.y - minDim.y
+    local front, rear = maxDim.y - length * 0.22, minDim.y + length * 0.22
+    if math.abs(rel.y - front) < 0.8 or math.abs(rel.y - rear) < 0.8 then return 'wheel' end
+    return 'under'
+end
+
+--- Starts a pose facing the car. Returns a function that ends it (and shuts the bonnet it opened).
+function Wear.PlayPose(vehicle, pose, time)
+    local def = Wear.Poses[pose] or Wear.Poses.bonnet
+    local ped = PlayerPedId()
+    if vehicle and DoesEntityExist(vehicle) then
+        TaskTurnPedToFaceEntity(ped, vehicle, 700)
+        Wait(700)
+    end
+    local opened = def.bonnet and vehicle and DoesEntityExist(vehicle)
+    if opened then SetVehicleDoorOpen(vehicle, 4, false, false) end
+
+    if not HasAnimDictLoaded(def.dict) then RequestAnimDict(def.dict) end
+    local waited = 0
+    while not HasAnimDictLoaded(def.dict) and waited < 1500 do Wait(10); waited = waited + 10 end
+    if HasAnimDictLoaded(def.dict) then
+        TaskPlayAnim(ped, def.dict, def.clip, 4.0, -4.0, time or -1, 1, 0.0, false, false, false)
+    end
+
+    return function()
+        ClearPedTasks(ped)
+        if opened and DoesEntityExist(vehicle) then SetVehicleDoorShut(vehicle, 4, false) end
+        RemoveAnimDict(def.dict)
+    end
+end
+
+-- Takes a few seconds at the car. Returns the numbers so the caller can show them.
 function Wear.Diagnose(vehicle)
     if diagnosing then return nil end
     diagnosing = true
@@ -400,21 +448,16 @@ function Wear.Diagnose(vehicle)
         return nil
     end
 
-    local ped = PlayerPedId()
-    local dict = 'mini@repair'
-
-    if not HasAnimDictLoaded(dict) then RequestAnimDict(dict) end
-    local waited = 0
-    while not HasAnimDictLoaded(dict) and waited < 1500 do Wait(10); waited = waited + 10 end
-    if HasAnimDictLoaded(dict) then
-        TaskPlayAnim(ped, dict, 'fixing_a_ped', 4.0, -4.0,
-            Vehicles.Settings.diagnoseTime or 6000, 1, 0.0, false, false, false)
+    -- With Vehicles.Repairs on, the look depends on where you stand and a progress bar shows it.
+    local repairs = Vehicles.Repairs and Vehicles.Repairs.enabled == true
+    local time = repairs and (tonumber(Vehicles.Repairs.inspectTime) or 4500) or (Vehicles.Settings.diagnoseTime or 6000)
+    local pose = repairs and Wear.PoseFor(vehicle) or 'bonnet'
+    local stop = Wear.PlayPose(vehicle, pose, time)
+    if repairs then
+        pcall(function() exports.bs_interactions:Progress(L('rp.inspecting'), time) end)
     end
-
-    SetVehicleDoorOpen(vehicle, 4, false, false)   -- bonnet
-    Wait(Vehicles.Settings.diagnoseTime or 6000)
-    ClearPedTasks(ped)
-    SetVehicleDoorShut(vehicle, 4, false)
+    Wait(time)
+    stop()
 
     diagnosing = false
     local result = {}

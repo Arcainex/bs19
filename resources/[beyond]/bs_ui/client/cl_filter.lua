@@ -52,7 +52,7 @@ end
 
 local function clearEngine()
     ClearTimecycleModifier()
-    ClearExtraTimecycleModifier()
+    -- The extra slot belongs to world grading and temporary gameplay effects.
 
     -- The engine's film grain: wrapped because the natives keep Rockstar's original spelling ("Overide")
     pcall(function()

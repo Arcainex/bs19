@@ -35,6 +35,11 @@ Traders.Settings = {
 
     -- Diagnostic switch, off on purpose. Repeated access violations inside the game's ped/task code point at TaskStartScenarioInPlace (some scenarios probe surfaces or attach props). With this false no scenarios start; see client/cl_peds.lua.
     useScenarios = false,
+
+    -- Put each NPC's feet on the surface under its spot once collision is in, then freeze it (bs_core Config.NpcGround
+    -- holds the search band and timings). false = old behaviour: frozen at the authored height. Check with /npcground.
+    groundSettle  = true,
+    groundRetryMs = 4000,   -- retry gap for an NPC whose collision had not streamed in yet
 }
 
 -- Zone anchoring
@@ -324,6 +329,7 @@ Traders.Traders = {
             { item = 'gun_parts', price = 180, stock = 15 },
             { item = 'ammo_pistol',   price = 6,    stock = 200 },
             { item = 'ammo_shotgun',  price = 10,   stock = 120 },
+            { item = 'weapon_cleaning_kit', price = 80, stock = 20 },
             { item = 'ammo_rifle',    price = 11,   stock = 100 },
             { item = 'armour_plate',  price = 850,  stock = 2   },
             { item = 'pack_survival',    price = 730,  stock = 2   },

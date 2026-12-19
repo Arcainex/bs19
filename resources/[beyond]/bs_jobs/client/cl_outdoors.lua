@@ -44,35 +44,56 @@ local function fish()
     local origin, started = GetEntityCoords(PlayerPedId()), GetGameTimer()
     local score, cursor, direction, target = 0,0.0,1,0.35+math.random()*.3
     local width = .22+result.skill*.005
-    local last = GetGameTimer()
+    local last, lastUi = GetGameTimer(), 0
     local lastTap = 0
     local success = false
+    local snapped = false
+    local phase, tension, progress = 'hook', 0.0, 0.0
+    local fishPull = math.random() * 6.28
     SendNUIMessage({action='fishingOpen'})
     while busy do
         Wait(0)
         local now = GetGameTimer()
         local dt = math.min(.05,(now-last)/1000)
         last = now
-        cursor = cursor+direction*dt*(.68-result.skill*.008)
-        if cursor >= 1 then cursor=1;direction=-1 elseif cursor <= 0 then cursor=0;direction=1 end
+        if phase == 'hook' then
+            cursor = cursor+direction*dt*(.68-result.skill*.008)
+            if cursor >= 1 then cursor=1;direction=-1 elseif cursor <= 0 then cursor=0;direction=1 end
+        end
         DisableControlAction(0,24,true); DisableControlAction(0,25,true); DisableControlAction(0,38,true)
         DisableControlAction(0,37,true); DisableControlAction(0,44,true)
-        if IsDisabledControlJustPressed(0,38) and now-lastTap > 450 and score<3 then
+        if phase == 'hook' and IsDisabledControlJustPressed(0,38) and now-lastTap > 450 then
             lastTap = now
             if math.abs(cursor-target)<=width/2 then score=score+1 else score=math.max(0,score-1) end
             target=.2+math.random()*.6
+            if score >= 3 then phase = 'reel' end
         end
-        if now-lastTap<70 or now%100<17 then
-            SendNUIMessage({action='fishingTick',cursor=cursor,target=target,width=width,score=score,ready=score>=3})
+        if phase == 'reel' then
+            local pulling = IsDisabledControlPressed(0,38)
+            local surge = math.max(0, math.sin((now-started)*.0025+fishPull))
+            if pulling then
+                tension = math.min(1, tension+dt*(.18+surge*.13))
+                progress = math.min(1, progress+dt*(.29+result.skill*.003)*(tension>.72 and .65 or 1))
+            else
+                tension = math.max(0, tension-dt*.52)
+                progress = math.max(0, progress-dt*.025)
+            end
+            if tension >= .97 then snapped = true; break end
+            if progress >= 1 and now-started >= result.ms then success = true; break end
+        end
+        if now-lastUi >= 50 then
+            lastUi = now
+            SendNUIMessage({action='fishingTick',phase=phase,cursor=cursor,target=target,width=width,
+                score=score,tension=tension,progress=progress})
         end
         if IsControlJustPressed(0,177) or IsEntityDead(PlayerPedId()) or IsPedInAnyVehicle(PlayerPedId(),false)
             or #(GetEntityCoords(PlayerPedId())-origin)>2.5 or now-started>35000 then break end
-        if score>=3 and now-started>=result.ms then success=true;break end
     end
     cleanup()
     local finish = BSB.Await(success and 'jobs:fish:finish' or 'jobs:fish:cancel',8000)
     if success and finish and finish.ok then notify('success','Caught '..(finish.label or finish.item)..'.')
     elseif success then notify('warn',finish and finish.error or 'The catch could not be confirmed.')
+    elseif snapped then notify('warn','The line snapped. Release E to ease the tension next time.')
     else notify('info','Cast cancelled. The bait was used.') end
 end
 RegisterNetEvent('bs:jobs:fish:use',function() CreateThread(fish) end)

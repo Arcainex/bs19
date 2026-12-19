@@ -326,6 +326,9 @@ return {
     ['q.fac_no_answer'] = 'Faction system did not answer yet.',
     ['q.faction'] = 'Faction',
     ['q.faction_n'] = 'U · faction operations',
+    ['q.companion'] = 'Companion',
+    ['q.k9'] = 'Dog',
+    ['q.k9_n'] = 'Orders, whistle, treat wounds',
     ['q.inv'] = 'Inventory',
     ['q.inv_n'] = 'carried gear',
     ['q.km_craft'] = 'Open crafting',
@@ -610,4 +613,6 @@ return {
     ['eb.o.warning'] = 'Warning',
     ['q.radio'] = 'Radio',
     ['q.radio_n'] = 'Use your equipped radio',
+    ['q.clothes'] = 'Clothing',
+    ['q.clothes_n'] = 'Take a piece off or put it back on',
 }

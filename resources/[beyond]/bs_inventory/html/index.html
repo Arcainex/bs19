@@ -6,13 +6,24 @@
     <meta charset="utf-8" />
     <title>Inventory</title>
     <!-- Bump v= by hand on every change to style.css/app.js. -->
-    <link rel="stylesheet" href="css/style.css?v=20261101vicinity2" />
+    <link rel="stylesheet" href="css/style.css?v=20261122portrait" />
     <link rel="stylesheet" href="css/medical.css?v=20261030target" />
     <link rel="stylesheet" href="css/craft.css?v=20261030target" />
     <link rel="stylesheet" href="css/missions.css?v=20261030target" />
-    <link rel="stylesheet" href="css/skills.css?v=20261030target" />
+    <link rel="stylesheet" href="css/skills.css?v=20261128manual" />
+    <!-- Carter's Inventory (design by Carter). Every rule is scoped under body.carter, so the legacy layout is untouched. -->
+    <link rel="stylesheet" href="css/carter/tokens.css?v=20261219c1" />
+    <link rel="stylesheet" href="css/carter/shell.css?v=20261219c1" />
+    <link rel="stylesheet" href="css/carter/myself.css?v=20261219c1" />
+    <link rel="stylesheet" href="css/carter/skills.css?v=20261219c1" />
+    <link rel="stylesheet" href="css/carter/craft.css?v=20261219c1" />
+    <link rel="stylesheet" href="css/carter/medical.css?v=20261219c1" />
+    <link rel="stylesheet" href="css/carter/missions.css?v=20261219c1" />
+    <link rel="stylesheet" href="css/carter/settings.css?v=20261219c1" />
+    <link rel="stylesheet" href="css/carter/trade.css?v=20261219c1" />
 </head>
 <body>
+<div id="captureBackdrop" class="capture-backdrop hidden" aria-hidden="true"></div>
 <!--
   Layout: one CSS grid (`.layout`) with three columns - character, carried, bag. Nothing inside is positioned against the viewport, so columns cannot drift.
   The character appears twice on purpose: a dark silhouette in the left column anchors the equipment frames, while the live ped is shown large on the right by a scripted camera (see client/cl_pedcam.lua) through the transparent parts of this page.
@@ -164,6 +175,10 @@
                                 <option value="weight" data-i18n="ui.by_weight">BY WEIGHT</option>
                                 <option value="name" data-i18n="ui.by_name">BY NAME</option>
                             </select>
+                            <div class="orgbtns" id="orgBtns">
+                                <button type="button" class="orgbtn" id="orgStack" data-org="stack" data-i18n="ui.org_stack" title="Merge partial stacks of the same item" data-i18n-attr="title:ui.org_stack_tip">STACK</button>
+                                <button type="button" class="orgbtn" id="orgTidy" data-org="tidy" data-i18n="ui.org_tidy" title="Repack the grid by type and name" data-i18n-attr="title:ui.org_tidy_tip">TIDY</button>
+                            </div>
                             <div class="catfilter" id="catFilter">
                                 <button data-filter="all" class="is-active" data-i18n="ui.all">ALL</button>
                                 <button data-filter="weapon" data-i18n="ui.weapons">WEAPONS</button>
@@ -213,8 +228,8 @@
                     <!-- BAG -->
                     <div class="col col--bags">
 <section class="board" id="vicinityBoard">
-<header class="board__head"><h2>VICINITY · 10 M</h2><button class="tab" id="vicinityRefresh">REFRESH</button></header>
-<div id="vicinityItems" class="vicinity-items"></div><p class="vicinity-status" id="vicinityStatus">No loose items nearby.</p>
+<header class="board__head"><h2 data-i18n="vic.title">VICINITY · 10 M</h2><button class="tab" id="vicinityRefresh" data-i18n="vic.refresh">REFRESH</button></header>
+<div id="vicinityItems" class="vicinity-items"></div><p class="vicinity-status" id="vicinityStatus" data-i18n="vic.empty">No loose items nearby.</p>
 </section>
                     <section class="board board--bag" id="containerBoard">
                         <header class="board__head">
@@ -261,6 +276,15 @@
                 <section class="sgroup" data-group="g_display">
                     <h3 class="sgroup__title" data-i18n="st.g_display">Display & HUD</h3>
                     <div class="sgroup__grid">
+                <!-- Carter's Inventory or the legacy layout; js/carter.js hides this row when the server turns the layout off. -->
+                <div class="setting cv-off" data-key="invView" id="cvSettingRow">
+                    <span class="setting__label" data-i18n="cv.layout">INVENTORY LAYOUT</span>
+                    <div class="seg" data-setting="invView">
+                        <button data-value="legacy" data-i18n="cv.legacy">LEGACY</button>
+                        <button data-value="carter" data-i18n="cv.name">CARTER'S INVENTORY</button>
+                    </div>
+                    <p class="setting__note" data-i18n="cv.layout_note">Carter's Inventory is a second layout for the same bag (design by Carter). Items, grid and rules stay the same.</p>
+                </div>
                 <div class="setting">
                     <span class="setting__label" data-i18n="ui.hud_layout">HUD LAYOUT</span>
                     <div class="seg" data-setting="hudMode">
@@ -498,7 +522,6 @@
                 </div>
                     </div>
                 </section>
-                <section class="sgroup" data-group="g_firstperson"><h3 class="sgroup__title">First person · Field view</h3><div class="sgroup__grid"><div class="setting"><span class="setting__label">FIELD VIEW PROTOTYPE</span><div class="seg" data-setting="fpsEnabled"><button data-value="true">ON</button><button data-value="false">VANILLA</button></div><p class="setting__note">Requires First-person prototype availability in F1. Switch to first person normally. Lean: [ / ] (rebind in FiveM). Native sights and scopes remain available.</p></div><div class="setting"><span class="setting__label">HIP-FIRE CROSSHAIR</span><div class="seg" data-setting="fpsCrosshair"><button data-value="off">OFF</button><button data-value="dot">DOT</button><button data-value="cross">CROSS</button><button data-value="t">T</button></div></div><div class="setting"><span class="setting__label">FIELD OF VIEW</span><input type="range" min="55" max="100" step="1" data-setting="fpsFov"><span class="setting__value" id="val-fpsFov">70</span><p class="setting__note">On-foot field view only. Vehicles keep their own camera.</p></div><div class="setting"><span class="setting__label">ADDED WALKING MOTION</span><input type="range" min="0" max="100" step="1" data-setting="fpsBob"><span class="setting__value" id="val-fpsBob">15</span><p class="setting__note">Zero removes added motion. GTA head bobbing is controlled in game settings.</p></div><div class="setting"><span class="setting__label">SIGHT ZOOM</span><input type="range" min="100" max="150" step="1" data-setting="fpsAimZoom"><span class="setting__value" id="val-fpsAimZoom">110</span><p class="setting__note">Native magnified scopes retain their normal zoom.</p></div><div class="setting"><span class="setting__label">FRAMING · SIDE</span><input type="range" min="-8" max="8" step="1" data-setting="fpsSide"><span class="setting__value" id="val-fpsSide">0</span><p class="setting__note">Centimetres relative to the class default.</p></div><div class="setting"><span class="setting__label">FRAMING · FORWARD</span><input type="range" min="-8" max="8" step="1" data-setting="fpsForward"><span class="setting__value" id="val-fpsForward">0</span><p class="setting__note">Small camera adjustment; custom clothing may need tuning.</p></div><div class="setting"><span class="setting__label">FRAMING · HEIGHT</span><input type="range" min="-6" max="6" step="1" data-setting="fpsHeight"><span class="setting__value" id="val-fpsHeight">0</span><p class="setting__note">Centimetres relative to the class default.</p></div></div></section>
                 <section class="sgroup" data-group="g_camera">
                     <h3 class="sgroup__title" data-i18n="st.g_camera">Camera</h3>
                     <div class="sgroup__grid">
@@ -752,7 +775,7 @@
                 <div class="trade-panel__cash"><label for="tradeCash" data-i18n="inv.cash_offer">CASH OFFER ($)</label><input id="tradeCash" type="number" min="0" step="1" value="0"><button class="btn" id="tradeCashSet" data-i18n="ui.set">SET</button></div>
                 <span id="tradeCashAvailable" class="trade-panel__cash-note"></span>
             </div>
-            <div><h4 data-i18n="ui.their_offer">THEIR OFFER</h4><div id="tradeTheirs"></div><div class="trade-panel__cash"><span data-i18n="inv.cash">CASH:</span> <strong id="tradePeerCash">$0</strong></div></div>
+            <div><h4><span data-i18n="ui.their_offer">THEIR OFFER</span></h4><div id="tradeTheirs"></div><div class="trade-panel__cash"><span data-i18n="inv.cash">CASH:</span> <strong id="tradePeerCash">$0</strong></div></div>
         </div>
         <div class="trade-panel__actions">
             <button class="btn btn--primary hidden" id="tradeAccept" data-i18n="ui.accept_invite">ACCEPT INVITE</button>
@@ -763,17 +786,16 @@
     <div id="tip" class="tip hidden"></div>
 </div>
 <div id="pickupVisual" class="pickup-visual" hidden aria-live="polite"><div id="pickupGrid" class="grid"></div></div>
-<!-- opaque while the body snapshots are taken (the camera moves behind it) -->
-<div id="captureCover" class="capcover hidden"><span data-i18n="ui.preparing_survivor">PREPARING SURVIVOR&hellip;</span></div>
-<script src="nui://bs_ui/html/js/icons.js?v=20261106weapons1"></script>
+<script src="nui://bs_ui/html/js/icons.js?v=20261122kit"></script>
 <script src="nui://bs_ui/html/js/i18n.js?v=20261013a"></script>
 <script src="js/grid_math.js?v=20261026d"></script>
 <script src="js/slots.js?v=20261101pickup"></script>
-<script src="js/app.js?v=20261106packwindow"></script>
+<script src="js/app.js?v=20261122portrait"></script>
 <script src="js/pickups.js?v=20261101pickup"></script>
 <script src="js/medical.js?v=20261014m2"></script>
 <script src="js/craft.js?v=20261014c2"></script>
 <script src="js/missions.js?v=20261016ml4"></script>
-<script src="js/skills.js?v=20261026d"></script>
+<script src="js/skills.js?v=20261128manual"></script>
+<script src="js/carter.js?v=20261219c1"></script>
 </body>
 </html>

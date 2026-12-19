@@ -29,4 +29,10 @@ return {
     ['core.tex_busy'] = 'Já estás a recarregar o mundo à tua volta...',
     ['core.tex_start'] = 'A recarregar o mundo à tua volta...',
     ['core.tex_done'] = 'Mundo recarregado.',
+    ['core.stat_cmd_help'] = 'Define um atributo personalizado (staff).',
+    ['core.stat_cmd_stat'] = 'id do atributo',
+    ['core.stat_cmd_value'] = 'novo valor',
+    ['core.stat_cmd_target'] = 'id do servidor ou matrícula (opcional para ti)',
+    ['core.stat_cmd_done'] = '{stat} está agora em {value}.',
+    ['core.stat_cmd_fail'] = 'Não foi possível definir esse atributo. Verifica o id, o valor e o alvo.',
 }

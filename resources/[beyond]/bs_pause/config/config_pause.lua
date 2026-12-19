@@ -5,9 +5,25 @@ Pause.Settings = {
     enabled   = true,     -- off = the normal GTA pause menu comes back
     devlog    = true,     -- show the Devlog tab (the page loads only when the tab is opened)
     devlogUrl = 'https://bs19.org/devlog',
-    discord   = 'discord.gg/cMqazwj6c7',
+    discord   = 'discord.gg/aBkCNgmDZ',
     website   = 'bs19.org',
     blur      = true,
+}
+
+-- Character select (ESC > Character select, /logout and the raw logout event all go through these).
+-- Checked on the server when asked, every second of the countdown and again at the end.
+Pause.Switch = {
+    rules        = true,   -- off = no checks at all, only the countdown below
+    countdown    = 5,      -- seconds standing still before the survivor screen opens. 0 = straight away
+    cancelMove   = 1.5,    -- metres you can drift during the countdown before it is cancelled
+    hurtWindow   = 15,     -- seconds after taking damage before you can leave
+    attackWindow = 10,     -- seconds after shooting or hitting something before you can leave
+    maxSpeed     = 2.0,    -- metres per second a vehicle you sit in may still be moving
+    huntRadius   = 35,     -- metres: a walker hunting or grabbing within this blocks leaving. 0 = off
+    blockTrade   = true,   -- not while a trade is open
+    blockContainer = true, -- not while a container, stash or bag is open
+    staffBypass  = true,   -- staff (bs.admin) skip the checks and the countdown
+    cooldown     = 5,      -- seconds between two attempts
 }
 
 -- Server rules, top to bottom. Locale keys or plain text.

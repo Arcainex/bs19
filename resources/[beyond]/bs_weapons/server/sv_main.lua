@@ -9,19 +9,27 @@ local ItemNames = {} -- [weapon] = inventory item name
 local Ammo = {}       -- [src] = { [weapon] = rounds }
 local Charmap = {}    -- [src] = charId, so a report can be persisted without a round trip
 local MagReturn = {}  -- [src] = one-shot allowance after an extended mag is removed
+-- A gun with no inventory item behind it (admin-given, legacy save, GiveWeaponToPed) still needs
+-- somewhere to keep its condition and its magazine. That is this: [src] = { [weapon] = metadata },
+-- saved as JSON on the same bs_character_weapons row (049_weapon_itemless.sql).
+local Loose = {}
 
 -- Load / save
 
 local function load(src, charId)
     local rows = exports.oxmysql:query_async(
-        'SELECT `weapon`, `attachments`, `ammo` FROM `bs_character_weapons` WHERE `character_id` = ?',
+        'SELECT `weapon`, `attachments`, `ammo`, `meta` FROM `bs_character_weapons` WHERE `character_id` = ?',
         { charId }) or {}
 
-    local out, ammo = {}, {}
+    local out, ammo, loose = {}, {}, {}
     for _, row in ipairs(rows) do
         local ok, decoded = pcall(json.decode, row.attachments or '{}')
         out[row.weapon] = (ok and type(decoded) == 'table') and decoded or {}
         ammo[row.weapon] = tonumber(row.ammo) or 0
+        if row.meta then
+            local okMeta, meta = pcall(json.decode, row.meta)
+            if okMeta and type(meta) == 'table' and next(meta) ~= nil then loose[row.weapon] = meta end
+        end
     end
 
     for weapon, set in pairs(out) do
@@ -30,6 +38,7 @@ local function load(src, charId)
 
     Legacy[src] = out
     Ammo[src] = ammo
+    Loose[src] = loose
     return out, ammo
 end
 
@@ -40,6 +49,15 @@ local function persist(charId, weapon, _, ammo)
         VALUES (?, ?, '{}', ?)
         ON DUPLICATE KEY UPDATE `ammo` = VALUES(`ammo`)
     ]], { charId, weapon, math.floor(tonumber(ammo) or 0) })
+end
+
+-- The itemless record of one weapon. Kept beside the ammo on the same row.
+local function persistLoose(charId, weapon, meta)
+    exports.oxmysql:execute_async([[
+        INSERT INTO `bs_character_weapons` (`character_id`, `weapon`, `attachments`, `ammo`, `meta`)
+        VALUES (?, ?, '{}', 0, ?)
+        ON DUPLICATE KEY UPDATE `meta` = VALUES(`meta`)
+    ]], { charId, weapon, json.encode(meta or {}) })
 end
 
 local function clearLegacy(charId, weapon)
@@ -103,6 +121,94 @@ local function instance(src, weapon)
     return pick.slot, item, meta
 end
 
+-- Weapon name for a hash: the client only ever knows the hash, every lookup here is by name.
+local HashNames, hashBuilt = nil, 0
+local function buildHashNames()
+    local out = {}
+    local function add(name)
+        if type(name) == 'string' and name ~= '' then out[GetHashKey(name) & 0xFFFFFFFF] = name end
+    end
+    for name in pairs(Weapons.Magazines or {}) do add(name) end
+    for _, att in pairs(Weapons.Attachments or {}) do
+        for name in pairs(att.components or {}) do add(name) end
+    end
+    for name in pairs((Weapons.OnBody or {}).overrides or {}) do add(name) end
+    -- Every weapon item the inventory knows, so a gun outside the config tables still resolves.
+    local ok, items = pcall(function() return exports.bs_inventory:GetItems() end)
+    if ok and type(items) == 'table' then
+        for _, def in pairs(items) do
+            if type(def) == 'table' and def.data then add(def.data.weapon) end
+        end
+    end
+    HashNames, hashBuilt = out, GetGameTimer()
+end
+
+local function nameOf(weapon)
+    if type(weapon) == 'string' then return weapon end
+    weapon = tonumber(weapon)
+    if not weapon then return nil end
+    weapon = weapon & 0xFFFFFFFF
+    if not HashNames then buildHashNames() end
+    -- An item resource may have started since the table was built; rebuilt at most twice a minute.
+    if HashNames[weapon] == nil and GetGameTimer() - hashBuilt > 30000 then buildHashNames() end
+    return HashNames[weapon]
+end
+
+local function holdingWeapon(src, weapon)
+    local ped = GetPlayerPed(src)
+    if not ped or ped == 0 then return false end
+    return (GetSelectedPedWeapon(ped) & 0xFFFFFFFF) == (GetHashKey(weapon) & 0xFFFFFFFF)
+end
+
+--- The state of the weapon this player means: the inventory item when one is behind it, else the itemless
+--- record. Returns slot, item, metadata, loose. slot is LOOSE_SLOT and item nil for an itemless gun; write
+--- the metadata back with saveState, never with SetItemMeta. create makes a record for a gun in hand.
+local LOOSE_SLOT = -1
+local function state(src, weapon, create)
+    weapon = nameOf(weapon)
+    if type(weapon) ~= 'string' or #weapon > 48 then return nil end
+
+    local slot, item, meta = instance(src, weapon)
+    if slot then
+        -- A real item turned up: whatever the itemless record was holding moves onto it, once.
+        local old = Loose[src] and Loose[src][weapon]
+        if old then
+            local moved = false
+            for _, key in ipairs({ 'condition', 'mag', 'chamber' }) do
+                if meta[key] == nil and old[key] ~= nil then meta[key] = old[key]; moved = true end
+            end
+            Loose[src][weapon] = nil
+            if Charmap[src] then persistLoose(Charmap[src], weapon, {}) end
+            if moved then exports.bs_inventory:SetItemMeta(src, slot, item, meta, true) end
+        end
+        return slot, item, meta, false
+    end
+
+    local set = Loose[src]
+    if set and set[weapon] then return LOOSE_SLOT, nil, set[weapon], true end
+    if not create or not Charmap[src] or not holdingWeapon(src, weapon) then return nil end
+
+    local fresh = { serial = newSerial() }
+    Loose[src] = set or {}
+    Loose[src][weapon] = fresh
+    persistLoose(Charmap[src], weapon, fresh)
+    return LOOSE_SLOT, nil, fresh, true
+end
+
+--- Writes back metadata that came from state(), to the item or to the itemless record.
+local function saveState(src, weapon, slot, item, meta)
+    weapon = nameOf(weapon)
+    if type(weapon) ~= 'string' or type(meta) ~= 'table' then return false end
+    if slot ~= LOOSE_SLOT then
+        return exports.bs_inventory:SetItemMeta(src, slot, item, meta, true)
+    end
+    Loose[src] = Loose[src] or {}
+    Loose[src][weapon] = meta
+    local charId = Charmap[src]
+    if charId then persistLoose(charId, weapon, meta) end
+    return true
+end
+
 -- What is fitted on the gun in question. A copy; write back with saveFitted.
 local function forWeapon(src, weapon)
     local _, _, meta = instance(src, weapon)
@@ -146,6 +252,7 @@ AddEventHandler('bs:hook:player:unloaded', function(player)
         Active[player.source] = nil
         Ammo[player.source] = nil
         Charmap[player.source] = nil
+        Loose[player.source] = nil
     end
 end)
 
@@ -155,6 +262,7 @@ AddEventHandler('playerDropped', function()
     Active[source] = nil
     Ammo[source] = nil
     Charmap[source] = nil
+    Loose[source] = nil
 end)
 
 -- Ammo lives on the ped (client only), so the client reports it
@@ -166,6 +274,9 @@ RegisterNetEvent('bs:weapons:reportAmmo', function(weapon, rounds)
     -- A magazine that big is not ammo, it is a report worth ignoring.
     if not rounds or rounds < 0 or rounds > 999 then return end
 
+    -- Magazines as items: the rounds live on the weapon item (sv_magazines.lua).
+    if Weapons.MagReport and Weapons.MagReport(src, weapon, math.floor(rounds)) then return end
+
     local charId = Charmap[src]
     if not charId then return end
 
@@ -175,7 +286,14 @@ RegisterNetEvent('bs:weapons:reportAmmo', function(weapon, rounds)
     persist(charId, weapon, nil, rounds)
 end)
 
-exports('SavedAmmo', function(src, weapon) return Ammo[src] and Ammo[src][weapon] end)
+exports('SavedAmmo', function(src, weapon)
+    -- Magazines as items: what is in the drawn gun's magazine and chamber.
+    if Weapons.MagAmmo then
+        local loaded = Weapons.MagAmmo(src, weapon)
+        if loaded then return loaded end
+    end
+    return Ammo[src] and Ammo[src][weapon]
+end)
 
 -- Sets the saved ammo count
 exports('SetSavedAmmo', function(src, weapon, rounds)
@@ -225,7 +343,9 @@ end)
 BSB.RegisterCallback('weapons:fitted', function(src, weapon)
     if type(weapon) ~= 'string' or #weapon > 48 then return { ok = false } end
     local _, _, meta = instance(src, weapon)
-    return { ok = true, fitted = copySet(meta and meta.attachments), tint = meta and meta.tint or 0 }
+    -- mag is nil while magazines as items are off.
+    local mag = Weapons.MagState and Weapons.MagState(src, weapon) or nil
+    return { ok = true, fitted = copySet(meta and meta.attachments), tint = meta and meta.tint or 0, mag = mag }
 end)
 
 -- bs_inventory calls this when a weapon item is drawn (use or hotbar), so the right gun's parts are used
@@ -246,7 +366,6 @@ exports('SetActive', function(src, weapon, slot)
             Active[src][weapon] = e.metadata.serial
             local _, _, activeMeta = instance(src, weapon)
             if Weapons.PublishCosmetic then Weapons.PublishCosmetic(src, weapon, activeMeta) end
-            if Weapons.PublishStickers then Weapons.PublishStickers(src, weapon, activeMeta) end
             if Weapons.PublishPaint then Weapons.PublishPaint(src, weapon, activeMeta) end
             TriggerClientEvent('bs:weapons:instanceChanged', src, weapon)
             return e.metadata.serial
@@ -363,13 +482,9 @@ local function ammoBox(weapon)
     return item, per, def.label
 end
 
--- Hash to name from the magazine table, for callers that only have the ped
-local MagHashes = {}
-for name in pairs(Weapons.Magazines) do MagHashes[GetHashKey(name)] = name end
-
 -- Ammo info for a weapon (name or hash). current = mag size with this player's fitted parts
 exports('MagInfo', function(src, weapon)
-    if type(weapon) == 'number' then weapon = MagHashes[weapon] end
+    weapon = nameOf(weapon)
     if type(weapon) ~= 'string' then return nil end
     local m = Weapons.Magazines[weapon]
     local item, per, label = ammoBox(weapon)
@@ -468,3 +583,19 @@ end, false)
 exports.bs_core:RegisterModule('weapons', { side = 'server', version = '1.0.0', ready = true })
 
 Weapons.Instance = instance
+Weapons.Mutation = mutation
+-- Condition and magazines go through these, so a gun with no item behind it still has state.
+Weapons.State = state
+Weapons.SaveState = saveState
+Weapons.LooseSlot = LOOSE_SLOT
+Weapons.NameOf = nameOf
+
+-- The saved round count of the box system, for the one-time move into a magazine.
+Weapons.LegacyAmmo = {
+    get = function(src, weapon) return Ammo[src] and Ammo[src][weapon] or 0 end,
+    set = function(src, weapon, rounds)
+        Ammo[src] = Ammo[src] or {}
+        Ammo[src][weapon] = rounds
+        if Charmap[src] then persist(Charmap[src], weapon, nil, rounds) end
+    end,
+}

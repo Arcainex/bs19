@@ -1,0 +1,87 @@
+/* Carter's Inventory (design by Carter) - theme tokens.
+   Everything here is scoped under .carter (set on <body> by js/carter.js while the layout is active), so the legacy
+   inventory never sees these values. Every carter/*.css file uses only these names. */
+
+.carter {
+    --c-bg:        #0b0e11;                    /* page backdrop behind panels */
+    --c-panel:     rgba(16, 20, 24, 0.88);     /* panel fill, translucent dark */
+    --c-panel-2:   rgba(31, 37, 43, 0.82);     /* inner cell / tile fill */
+    --c-line:      rgba(214, 226, 240, 0.10);  /* panel border */
+    --c-text:      #ecebe6;
+    --c-dim:       #8f999f;                    /* secondary text */
+    --c-red:       #e8483b;                    /* accent */
+    --c-red-dim:   rgba(232, 72, 59, 0.32);
+    --c-green:     #5fd39a;
+    --c-amber:     #e2a443;
+    --c-blue:      #57a7e6;
+    /* fonts are bundled by bs_ui (fonts.css, loaded through theme.js): Barlow Condensed as 'BS Cond', Barlow as 'BS Text' */
+    --c-font-head: 'BS Cond', 'Bahnschrift Condensed', 'Arial Narrow', sans-serif;
+    --c-font-body: 'BS Text', 'Segoe UI', sans-serif;
+    --c-font-mono: 'BS Cond', 'Consolas', monospace;
+    --c-radius:    2px;
+    --c-gap:       14px;
+
+    /* the legacy stylesheet reads these; mapping them keeps shared parts (slots, tooltips, modals) in this palette */
+    --t-acc: 232, 72, 59;
+    --t-ok: 95, 211, 154;
+}
+
+/* Panel: dark, slightly translucent, thin border */
+.carter .c-panel {
+    background: var(--c-panel);
+    border: 1px solid var(--c-line);
+    border-radius: var(--c-radius);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+}
+
+/* Heading: condensed uppercase with the red slash before it */
+.carter .c-title {
+    display: inline-flex; align-items: center; gap: 10px;
+    margin: 0;
+    font: 700 22px/1 var(--c-font-head);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--c-text);
+}
+.carter .c-title::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 4px; height: 0.95em;
+    background: var(--c-red);
+    transform: skewX(-16deg);
+}
+
+/* Buttons */
+.carter .c-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 30px; padding: 0 14px;
+    background: var(--c-panel-2);
+    border: 1px solid var(--c-line);
+    border-radius: var(--c-radius);
+    color: var(--c-text);
+    font: 700 13px/1 var(--c-font-head);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background .12s ease, border-color .12s ease, color .12s ease;
+}
+.carter .c-btn:hover:not(:disabled) { border-color: rgba(232, 72, 59, 0.6); }
+.carter .c-btn:disabled { opacity: 0.4; cursor: default; }
+.carter .c-btn--primary { background: var(--c-red); border-color: var(--c-red); color: #fff; }
+.carter .c-btn--primary:hover:not(:disabled) { background: #f0584b; }
+
+/* Chips: filter toggles */
+.carter .c-chip {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 28px; padding: 0 14px;
+    background: var(--c-panel-2);
+    border: 1px solid var(--c-line);
+    border-radius: var(--c-radius);
+    color: var(--c-dim);
+    font: 700 13px/1 var(--c-font-head);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+}
+.carter .c-chip:hover { color: var(--c-text); }
+.carter .c-chip--active { background: var(--c-red); border-color: var(--c-red); color: #fff; }

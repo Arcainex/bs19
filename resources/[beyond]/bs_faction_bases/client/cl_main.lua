@@ -4,14 +4,25 @@ local Props = {}
 local Blips = {}
 local Inside = {}
 local Grounded = {}
+local flagOptions = {}
 local S = FactionBases.Settings
+
+-- The pole has no collision, so its actions live in a zone at the foot of the pole.
+local function registerBase(id, x, y, footZ)
+    if flagOptions[id] and GetResourceState('bs_interactions') == 'started' then
+        local up = tonumber(S.flagUseHeight) or 0.7
+        local radius = tonumber(S.flagUseRadius) or 2.2
+        exports.bs_interactions:AddZone('bs_flag_' .. id, vector3(x, y, footZ + up), radius, flagOptions[id])
+    end
+end
 
 local function notify(kind, msg) TriggerEvent('bs:ui:notify', { type = kind, message = msg, duration = 5000 }) end
 
 local function remove(id)
+    flagOptions[id], Grounded[id] = nil, nil
+    if GetResourceState('bs_interactions') == 'started' then exports.bs_interactions:RemoveZone('bs_flag_' .. id) end
     local p = Props[id]
     if p and DoesEntityExist(p) then
-        if GetResourceState('bs_interactions') == 'started' then exports.bs_interactions:RemoveEntity(p) end
         DeleteEntity(p)
     end
     Props[id] = nil
@@ -54,16 +65,22 @@ local function spawn(flag)
     SetModelAsNoLongerNeeded(hash)
     Props[flag.id] = object
     Grounded[flag.id] = nil
-    if GetResourceState('bs_interactions') == 'started' then
-        -- bs_interactions hands the option's args to the event
+    do
+        -- The pole has collision disabled. Offer the actions at its foot.
         local opts = { { label = L('fb.i_status'), icon = 'flag', event = 'bs:factionBases:flagStatus', args = { id = flag.id } } }
         if flag.mine then
-            opts[#opts + 1] = { label = L('fb.i_remove_decay'), icon = 'hand', event = 'bs:factionBases:pickup', args = { id = flag.id, mode = 'decay' } }
-            opts[#opts + 1] = { label = L('fb.i_remove_all'), icon = 'trash', event = 'bs:factionBases:pickup', args = { id = flag.id, mode = 'all' } }
+            -- the server says which removal modes are switched on, and checks the choice again
+            if flag.rmDecay ~= false then
+                opts[#opts + 1] = { label = L('fb.i_remove_decay'), icon = 'hand', event = 'bs:factionBases:pickup', args = { id = flag.id, mode = 'decay' } }
+            end
+            if flag.rmAll == true then
+                opts[#opts + 1] = { label = L('fb.i_remove_all'), icon = 'trash', event = 'bs:factionBases:pickup', args = { id = flag.id, mode = 'all' } }
+            end
         elseif flag.kind == 'outpost' then
             opts[#opts + 1] = { label = L('fb.i_reclaim'), icon = 'warning', event = 'bs:factionBases:reclaim', args = { id = flag.id } }
         end
-        exports.bs_interactions:AddEntity(object, opts)
+        flagOptions[flag.id] = opts
+        registerBase(flag.id, flag.x, flag.y, flag.z)
     end
 end
 
@@ -125,11 +142,41 @@ AddEventHandler('bs:factionBases:pickup', function(data)
         confirmAt[key] = nil
         local r = BSB.Await('factionBases:pickupFlag', 8000, id, mode)
         if r and r.error then notify('warn', r.error)
-        elseif r and r.ok then notify('success', L(mode == 'all' and 'fb.removed_all' or 'fb.removed_decay', { n = r.n or 0 })) end
+        elseif r and r.ok then
+            -- the server reports the mode it used, which is not always the one that was asked for
+            local used = (r.mode == 'all' or r.mode == 'decay') and r.mode or mode
+            notify('success', L(used == 'all' and 'fb.removed_all' or 'fb.removed_decay', { n = r.n or 0 }))
+        end
     end)
 end)
 
--- Re-seat flags on the ground once their collision is loaded nearby
+-- Where the pole's foot belongs: the first solid surface just under the spot the leader planted it on.
+-- A ray takes map geometry and objects, so a built floor counts as well as the terrain, and the search is
+-- clamped to flagSeatDrop/flagSeatRise so a flag on an upper floor or on a slope is never dragged down to
+-- the ground far below it. Returns nil when nothing solid is in that band: then the planted height stands.
+local function seatZ(flag, obj)
+    local rise = math.max(0.0, tonumber(S.flagSeatRise) or 1.0)
+    local drop = math.max(0.0, tonumber(S.flagSeatDrop) or 1.5)
+    if drop <= 0.0 then return nil end
+    local top, bottom = flag.z + rise, flag.z - drop
+    local probe = StartShapeTestLosProbe(flag.x, flag.y, top, flag.x, flag.y, bottom, 1 + 16, obj, 4)
+    local tries = 0
+    while tries <= 60 do
+        local state, hit, pos = GetShapeTestResult(probe)
+        if state ~= 1 then
+            -- the hit flag comes back as a boolean on some builds and as 0/1 on others
+            if (hit == true or hit == 1) and pos and pos.z <= top and pos.z >= bottom then return pos.z end
+            break
+        end
+        tries = tries + 1
+        Wait(0)
+    end
+    local ok, gz = GetGroundZFor_3dCoord(flag.x, flag.y, top, false)
+    if ok and gz <= top and gz >= bottom then return gz end
+    return nil
+end
+
+-- Re-seat flags on their surface once collision is loaded nearby
 CreateThread(function()
     while true do
         Wait(2000)
@@ -138,16 +185,39 @@ CreateThread(function()
             local obj = Props[flag.id]
             if obj and DoesEntityExist(obj) and not Grounded[flag.id] and #(me - vector3(flag.x, flag.y, flag.z)) < 80.0 then
                 RequestCollisionAtCoord(flag.x, flag.y, flag.z)
-                local ok, gz = GetGroundZFor_3dCoord(flag.x, flag.y, flag.z + 2.0, false)
-                if ok and HasCollisionLoadedAroundEntity(obj)and gz <= flag.z+2.0 and gz >= flag.z-20.0 then
+                if HasCollisionLoadedAroundEntity(obj) then
+                    local z = seatZ(flag, obj) or (flag.z + 0.0)
                     local mn = GetModelDimensions(GetEntityModel(obj))
-                    SetEntityCoordsNoOffset(obj, flag.x, flag.y, gz - mn.z, false, false, false)
-                    Grounded[flag.id] = true
+                    SetEntityCoordsNoOffset(obj, flag.x, flag.y, z - mn.z, false, false, false)
+                    Grounded[flag.id] = z
+                    registerBase(flag.id, flag.x, flag.y, z)
                 end
             end
         end
     end
 end)
+
+-- Diagnostic for the flag use point: prints to F8 what the client thinks about every flag near you.
+RegisterCommand('flagseat', function()
+    local me = GetEntityCoords(PlayerPedId())
+    local up = tonumber(S.flagUseHeight) or 0.7
+    local radius = tonumber(S.flagUseRadius) or 2.2
+    print(('^3[flagseat]^7 you are at %.2f %.2f %.2f, use point %.2f m up, reach %.2f m'):format(me.x, me.y, me.z, up, radius))
+    local n = 0
+    for _, flag in ipairs(Flags) do
+        if #(me - vector3(flag.x, flag.y, flag.z)) < 120.0 then
+            n = n + 1
+            local seated = Grounded[flag.id]
+            local obj = Props[flag.id]
+            local objZ = (obj and DoesEntityExist(obj)) and GetEntityCoords(obj).z or nil
+            local zone = vector3(flag.x, flag.y, (seated or flag.z) + up)
+            print(('^3[flagseat]^7 flag #%s %s: planted z %.2f, seated %s, prop z %s, use point %.2f, you are %.2f m from it (%s)')
+                :format(tostring(flag.id), tostring(flag.kind), flag.z, seated and ('%.2f'):format(seated) or 'not yet',
+                    objZ and ('%.2f'):format(objZ) or 'no prop', zone.z, #(me - zone), #(me - zone) <= radius and 'in reach' or 'out of reach'))
+        end
+    end
+    if n == 0 then print('^3[flagseat]^7 no flag within 120 m (safezone flags of other factions are never sent to you)') end
+end, false)
 
 local function refresh()
     local r = BSB.Await('factionBases:status', 8000)
@@ -184,6 +254,12 @@ CreateThread(function()
             end
         end
         Wait(sleep)
+    end
+end)
+
+AddEventHandler('onClientResourceStart', function(name)
+    if name == 'bs_interactions' then
+        for _, flag in ipairs(Flags) do registerBase(flag.id, flag.x, flag.y, Grounded[flag.id] or flag.z) end
     end
 end)
 

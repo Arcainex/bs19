@@ -17,7 +17,7 @@ end
 Detect.Ray = ray
 
 -- Capsule sweep for the body path. The test is async, so it waits a few frames.
--- true = blocked, false = clear, nil = no answer (callers treat that as clear and rely on the rays).
+-- true = blocked, false = clear, nil = no answer. Obstacle traversals require a confirmed clear result.
 local function capsule(a, b, radius, ped)
     local handle = StartShapeTestCapsule(a.x, a.y, a.z, b.x, b.y, b.z, radius, FLAGS, ped, 7)
     for _ = 1, 8 do
@@ -54,11 +54,39 @@ function Detect.Feet(ped)
     return p.z - 0.98, 0.98
 end
 
+-- Stairs and ramps. The ground ahead of a staircase keeps rising step after step: GTA walks those up on
+-- its own, and a stair riser read as a climbable face is what started a climb task with no clip (T-pose).
+-- cfg = limits.Stairs (Parkour.Pk3.Stairs). true = leave it to the engine, no parkour move here.
+function Detect.IsStairs(ped, feet, fwd, top, cfg)
+    cfg = cfg or {}
+    if cfg.enabled == false then return false end
+    local pos = GetEntityCoords(ped)
+    local step = cfg.probeStep or 0.35
+    local probes = cfg.probes or 4
+    local maxRise = cfg.maxRisePerProbe or 0.45
+    local last, highest, rising = feet, feet, 0
+    for i = 1, probes do
+        local d = step * i
+        local at = vector3(pos.x + fwd.x * d, pos.y + fwd.y * d, feet + (cfg.probeUp or 2.2))
+        local p, nn = ray(at, vector3(at.x, at.y, feet - (cfg.probeDown or 0.6)), ped)
+        -- no walkable floor out there (a gap, or a wall face): not a staircase
+        if not p or not nn or nn.z < (cfg.minUp or 0.55) then return false end
+        local gain = p.z - last
+        if gain < -(cfg.maxDip or 0.05) then return false end  -- it drops again: not a staircase up
+        if gain > maxRise then return false end                -- one tall face, not a flight of steps
+        if gain > (cfg.minGain or 0.04) then rising = rising + 1 end
+        last = p.z
+        if p.z > highest then highest = p.z end
+    end
+    -- only a staircase when it keeps climbing past the top the face rays found (a single step levels off)
+    return rising >= (cfg.minRisingProbes or 2) and highest > (top or feet) + (cfg.continueAbove or 0.10)
+end
+
 -- Ray heights above the ground (knee, waist, chest, head, above head, and two for high climbs)
 local LEVELS = { 0.4, 0.9, 1.3, 1.7, 2.2, 2.8, 3.4 }
 
 -- limits = { stepMin, stepMax, vault, vaultDepth, climb, climbHigh, bonnetMin, bonnetMax, bonnetDepth, maxDrop }
--- Returns nil or { kind = step|vault|bonnet|climb|climbHigh|native|wall, height, top, wall, normal, dist,
+-- Returns nil or { kind = step|vault|bonnet|climb|climbHigh|native|wall|stairs, height, top, wall, normal, dist,
 --                  feet, off, edge, land, stand, vehicle, ent }
 function Detect.Front(ped, reach, limits)
     local pos = GetEntityCoords(ped)
@@ -134,6 +162,12 @@ function Detect.Front(ped, reach, limits)
     local h = info.height
     if h < (limits.stepMin or 0.3) then return nil end
 
+    -- 3b) a staircase or ramp: the engine owns it. kind 'stairs' is not a move, so nothing starts here.
+    if Detect.IsStairs(ped, feet, fwd, top, limits.Stairs) then
+        info.kind = 'stairs'
+        return info
+    end
+
     -- 4) Depth: walk across the top until it drops away. nil = deep (roof, container, ledge to stand on)
     local edge
     for d = 0.25, (limits.bonnetDepth or 3.2), 0.25 do
@@ -176,25 +210,28 @@ function Detect.Front(ped, reach, limits)
     end
     if vehicle and edge and info.land and h >= (limits.bonnetMin or 0.6) and h <= (limits.bonnetMax or 1.25) then
         local blocked = capsule(vector3(pos.x, pos.y, top + 0.6), vector3(info.land.x, info.land.y, top + 0.6), 0.25, ped)
-        if not blocked and not roofBelow(top + 1.1) then info.kind = 'bonnet' return info end
+        if blocked == false and not roofBelow(top + 1.1) then info.kind = 'bonnet' return info end
     end
     if edge and edge <= (limits.vaultDepth or 1.0) then
-        if info.land and h <= (limits.vault or 1.35) and not roofBelow(top + 1.1) then
+        if info.land and h <= (limits.climb or 2.4) and not roofBelow(top + 1.1) then
             local blocked = capsule(vector3(pos.x, pos.y, top + 0.65), vector3(info.land.x, info.land.y, top + 0.65), 0.25, ped)
-            if not blocked then info.kind = 'vault' return info end
+            if blocked == false then
+                info.kind = h <= (limits.vault or 1.35) and 'vault' or 'native'
+                return info
+            end
         end
-        -- a tall fence: GTA's own climb goes over it
-        if h <= (limits.climb or 2.4) then info.kind = 'native' return info end
-        return nil
+        -- A rejected obstacle cancels a previous candidate, unlike an ordinary missed ray.
+        info.kind = 'blocked'
+        return info
     end
     if info.stand and h <= (limits.climbHigh or 3.2) and not roofBelow(top + 1.9) then
         local blocked = capsule(vector3(pos.x, pos.y, top + 1.0), vector3(info.stand.x, info.stand.y, top + 1.0), 0.28, ped)
-        if not blocked then
+        if blocked == false then
             info.kind = h <= (limits.climb or 2.4) and 'climb' or 'climbHigh'
             return info
         end
     end
-    if h <= (limits.climb or 2.4) then info.kind = 'native' return info end
+    if h <= (limits.climb or 2.4) then info.kind = 'blocked' return info end
     info.kind = 'wall'
     return info
 end

@@ -13,6 +13,7 @@ shared_scripts {
     '@bs_core/shared/sh_bridge.lua',
     '@bs_core/shared/sh_services.lua',
     'config/config_vehicles.lua',
+    'config/config_parts.lua',
     -- Live F1 overrides (Vehicles.World etc.).
     '@bs_config/shared/apply.lua',
 }
@@ -36,6 +37,9 @@ client_scripts {
     'client/cl_noradio.lua',
     'client/cl_restore.lua',
     'client/cl_target.lua',
+    'client/cl_tow.lua',
+    'client/cl_scavenge.lua',   -- fitted parts and upgrades (Vehicles.Parts.enabled)
+    'client/cl_panel.lua',      -- the vehicle dossier panel; reads the jobs the two files above expose
 }
 
 server_scripts {
@@ -43,6 +47,8 @@ server_scripts {
     'server/sv_main.lua',
     'server/sv_pumps.lua',
     'server/sv_world.lua',
+    'server/sv_tow.lua',
+    'server/sv_parts.lua',
 }
 
 dependencies {
@@ -60,3 +66,6 @@ ui_page 'html/pump.html'
 files { 'html/pump.html', 'html/pump.css', 'html/pump.js', 'html/scrap.css', 'html/scrap.js' }
 
 files { 'html/inspection.js' }
+
+-- vehicle dossier panel (client/cl_panel.lua), on the same page
+files { 'html/vehicle.css', 'html/vehicle.js' }

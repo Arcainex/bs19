@@ -5,6 +5,20 @@ local records = {}
 local SCAN_MS, REPLAN_MS = 1200, 1600
 local SENSE_RADIUS, HOLD_RADIUS = 38.0, 8.0
 local WALK_SPEED = 1.0
+-- Last tick's decision per ped, for the F10 overlay and /linkprobe. Read-only elsewhere.
+local why = {}
+function Stealth.Why(ped) return ped and why[ped] or nil end
+
+-- A following companion moves at the owner's pace. The avoidance used to run at a fixed 2.2 regardless,
+-- which is half the reason he never kept up while walkers were about.
+local function paceSpeed(owner)
+    if not owner or not DoesEntityExist(owner) then return 2.0 end
+    local s = GetEntitySpeed(owner)
+    if s < 0.4 then return 1.0 end
+    if s < 2.4 then return 1.0 end
+    if s < 5.2 then return 2.0 end
+    return 3.0
+end
 
 local function distance(a, b)
     local x, y, z = a.x-b.x, a.y-b.y, a.z-b.z
@@ -93,7 +107,7 @@ local function stop(ped,rec)
 end
 
 function Stealth.Reset(ped)
-    if ped then records[ped]=nil else records={}end
+    if ped then records[ped]=nil;why[ped]=nil else records={};why={}end
 end
 
 -- True means this helper owns the task for this tick; callers must skip normal follow/combat tasks.
@@ -112,6 +126,7 @@ function Stealth.Update(ped,order,owner)
     if excluded then
         local released=records[ped]~=nil
         Stealth.Reset(ped)
+        why[ped]='order'
         return false,released
     end
     if not NetworkHasControlOfEntity(ped)or IsPedInAnyVehicle(ped,false)then return true end
@@ -137,14 +152,21 @@ function Stealth.Update(ped,order,owner)
     end
     local nearest=rec.threats[1]
     if not hidden then
-        -- Defensive: keep away from walkers inside avoidRange, with a little slack before letting go.
-        local avoid=(SurvivorLink and SurvivorLink.avoidRange)or 25.0
+        -- Defensive avoidance is a reaction to a walker that is actually near HIM, not a standing override of
+        -- the follow order. avoidRange (25 m) applied to a following companion meant this helper owned the ped
+        -- almost continuously on a zombie map, so the follow task in cl_move.lua was never issued at all and
+        -- he trailed along at a fixed navmesh speed instead of your pace. followAvoidRange keeps the stepping
+        -- aside but hands him straight back to the follow task the moment nothing is close.
+        local avoid=stay and ((SurvivorLink and SurvivorLink.avoidRange)or 25.0)
+            or ((SurvivorLink and SurvivorLink.followAvoidRange)or 8.0)
         if not nearest or nearest.distance>(rec.moving and avoid+3.0 or avoid)then
             local released=rec.moving==true
             rec.moving=false;rec.destination=nil
+            why[ped]='follow'
             return false,released
         end
     end
+    why[ped]=hidden and 'hidden'or 'avoid'
     if now-rec.planAt<(hidden and REPLAN_MS or 850)then return true end
     rec.planAt=now
     -- A hold order stays put until a real walker approaches; safe followers walk toward their owner.
@@ -168,7 +190,10 @@ function Stealth.Update(ped,order,owner)
         stop(ped,rec);return true
     end
     if rec.destination and distance(rec.destination,candidate)<1.0 and rec.moving then return true end
-    TaskFollowNavMeshToCoord(ped,candidate.x,candidate.y,candidate.z,hidden and WALK_SPEED or 2.2,-1,0.7,true,0.0)
+    -- Hidden keeps the sneak walk; otherwise he steps aside at whatever pace you are moving at, so stepping
+    -- round a walker no longer costs him the distance he has to make back up afterwards.
+    local speed=hidden and WALK_SPEED or (stay and 2.2 or paceSpeed(owner))
+    TaskFollowNavMeshToCoord(ped,candidate.x,candidate.y,candidate.z,speed,-1,0.7,true,0.0)
     rec.destination=point(candidate);rec.moving=true
     return true
 end

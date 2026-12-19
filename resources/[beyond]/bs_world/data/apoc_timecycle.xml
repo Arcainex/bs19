@@ -1,0 +1,354 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- bs_world apocalypse grade, held in the extra timecycle slot (client/cl_grade.lua).
+     bs_apoc_1 .. bs_apoc_10             : day and dusk. Drained colour and a dark, cold edge.
+     bs_apoc_night_1 .. bs_apoc_night_10 : the same, deeper, plus less directional light. Used between
+                                           World.Grade.nightStart and nightEnd.
+     World.Grade.strength picks the step (0.6 = step 6); World.Grade.slotStrength tops the whole look.
+     The three postfx gradient colours tint the whole frame, including its centre. Each step mixes
+     ten percent more of the final palette into neutral white. Day uses dusty warm highlights and
+     cool shadows; night uses a cooler palette. Keep the same ramp in both modifier families.
+
+     A streamed timecycle file is read when the client connects: after editing this, players reconnect
+     to see it. /gradedebug says whether it registered on a given client. -->
+<timecycle_modifier_data version="1.000000">
+	<modifier name="bs_apoc_1" numMods="13" userFlags="0">
+		<postfx_desaturation>0.950 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.070 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.850 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.270 0.000</postfx_vignetting_contrast>
+		<postfx_grad_top_col_r>1.000 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.985 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.963 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.981 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.986 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.977 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.962 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.978 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.989 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_2" numMods="13" userFlags="0">
+		<postfx_desaturation>0.900 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.140 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.850 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.290 0.000</postfx_vignetting_contrast>
+		<postfx_grad_top_col_r>1.000 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.970 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.926 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.962 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.972 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.954 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.924 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.956 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.978 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_3" numMods="13" userFlags="0">
+		<postfx_desaturation>0.850 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.210 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.850 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.310 0.000</postfx_vignetting_contrast>
+		<postfx_grad_top_col_r>1.000 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.955 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.889 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.943 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.958 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.931 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.886 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.934 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.967 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_4" numMods="13" userFlags="0">
+		<postfx_desaturation>0.800 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.280 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.850 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.330 0.000</postfx_vignetting_contrast>
+		<postfx_grad_top_col_r>1.000 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.940 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.852 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.924 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.944 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.908 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.848 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.912 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.956 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_5" numMods="13" userFlags="0">
+		<postfx_desaturation>0.750 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.350 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.850 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.350 0.000</postfx_vignetting_contrast>
+		<postfx_grad_top_col_r>1.000 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.925 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.815 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.905 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.930 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.885 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.810 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.890 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.945 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_6" numMods="13" userFlags="0">
+		<postfx_desaturation>0.700 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.420 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.850 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.370 0.000</postfx_vignetting_contrast>
+		<postfx_grad_top_col_r>1.000 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.910 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.778 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.886 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.916 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.862 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.772 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.868 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.934 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_7" numMods="13" userFlags="0">
+		<postfx_desaturation>0.650 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.490 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.850 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.390 0.000</postfx_vignetting_contrast>
+		<postfx_grad_top_col_r>1.000 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.895 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.741 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.867 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.902 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.839 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.734 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.846 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.923 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_8" numMods="13" userFlags="0">
+		<postfx_desaturation>0.600 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.560 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.850 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.410 0.000</postfx_vignetting_contrast>
+		<postfx_grad_top_col_r>1.000 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.880 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.704 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.848 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.888 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.816 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.696 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.824 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.912 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_9" numMods="13" userFlags="0">
+		<postfx_desaturation>0.550 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.630 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.850 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.430 0.000</postfx_vignetting_contrast>
+		<postfx_grad_top_col_r>1.000 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.865 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.667 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.829 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.874 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.793 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.658 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.802 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.901 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_10" numMods="13" userFlags="0">
+		<postfx_desaturation>0.500 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.700 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.850 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.450 0.000</postfx_vignetting_contrast>
+		<postfx_grad_top_col_r>1.000 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.850 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.630 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.810 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.860 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.770 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.620 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.780 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.890 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_night_1" numMods="17" userFlags="0">
+		<postfx_desaturation>0.945 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.085 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.800 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.320 0.000</postfx_vignetting_contrast>
+		<postfx_vignetting_col_r>0.020 0.000</postfx_vignetting_col_r>
+		<postfx_vignetting_col_g>0.025 0.000</postfx_vignetting_col_g>
+		<postfx_vignetting_col_b>0.045 0.000</postfx_vignetting_col_b>
+		<light_dir_mult>0.965 0.000</light_dir_mult>
+		<postfx_grad_top_col_r>0.973 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.984 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.996 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.971 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.981 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.990 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.956 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.971 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.988 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_night_2" numMods="17" userFlags="0">
+		<postfx_desaturation>0.890 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.170 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.800 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.340 0.000</postfx_vignetting_contrast>
+		<postfx_vignetting_col_r>0.020 0.000</postfx_vignetting_col_r>
+		<postfx_vignetting_col_g>0.025 0.000</postfx_vignetting_col_g>
+		<postfx_vignetting_col_b>0.045 0.000</postfx_vignetting_col_b>
+		<light_dir_mult>0.930 0.000</light_dir_mult>
+		<postfx_grad_top_col_r>0.946 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.968 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.992 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.942 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.962 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.980 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.912 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.942 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.976 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_night_3" numMods="17" userFlags="0">
+		<postfx_desaturation>0.835 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.255 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.800 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.360 0.000</postfx_vignetting_contrast>
+		<postfx_vignetting_col_r>0.020 0.000</postfx_vignetting_col_r>
+		<postfx_vignetting_col_g>0.025 0.000</postfx_vignetting_col_g>
+		<postfx_vignetting_col_b>0.045 0.000</postfx_vignetting_col_b>
+		<light_dir_mult>0.895 0.000</light_dir_mult>
+		<postfx_grad_top_col_r>0.919 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.952 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.988 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.913 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.943 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.970 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.868 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.913 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.964 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_night_4" numMods="17" userFlags="0">
+		<postfx_desaturation>0.780 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.340 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.800 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.380 0.000</postfx_vignetting_contrast>
+		<postfx_vignetting_col_r>0.020 0.000</postfx_vignetting_col_r>
+		<postfx_vignetting_col_g>0.025 0.000</postfx_vignetting_col_g>
+		<postfx_vignetting_col_b>0.045 0.000</postfx_vignetting_col_b>
+		<light_dir_mult>0.860 0.000</light_dir_mult>
+		<postfx_grad_top_col_r>0.892 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.936 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.984 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.884 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.924 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.960 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.824 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.884 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.952 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_night_5" numMods="17" userFlags="0">
+		<postfx_desaturation>0.725 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.425 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.800 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.400 0.000</postfx_vignetting_contrast>
+		<postfx_vignetting_col_r>0.020 0.000</postfx_vignetting_col_r>
+		<postfx_vignetting_col_g>0.025 0.000</postfx_vignetting_col_g>
+		<postfx_vignetting_col_b>0.045 0.000</postfx_vignetting_col_b>
+		<light_dir_mult>0.825 0.000</light_dir_mult>
+		<postfx_grad_top_col_r>0.865 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.920 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.980 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.855 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.905 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.950 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.780 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.855 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.940 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_night_6" numMods="17" userFlags="0">
+		<postfx_desaturation>0.670 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.510 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.800 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.420 0.000</postfx_vignetting_contrast>
+		<postfx_vignetting_col_r>0.020 0.000</postfx_vignetting_col_r>
+		<postfx_vignetting_col_g>0.025 0.000</postfx_vignetting_col_g>
+		<postfx_vignetting_col_b>0.045 0.000</postfx_vignetting_col_b>
+		<light_dir_mult>0.790 0.000</light_dir_mult>
+		<postfx_grad_top_col_r>0.838 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.904 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.976 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.826 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.886 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.940 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.736 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.826 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.928 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_night_7" numMods="17" userFlags="0">
+		<postfx_desaturation>0.615 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.595 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.800 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.440 0.000</postfx_vignetting_contrast>
+		<postfx_vignetting_col_r>0.020 0.000</postfx_vignetting_col_r>
+		<postfx_vignetting_col_g>0.025 0.000</postfx_vignetting_col_g>
+		<postfx_vignetting_col_b>0.045 0.000</postfx_vignetting_col_b>
+		<light_dir_mult>0.755 0.000</light_dir_mult>
+		<postfx_grad_top_col_r>0.811 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.888 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.972 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.797 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.867 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.930 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.692 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.797 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.916 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_night_8" numMods="17" userFlags="0">
+		<postfx_desaturation>0.560 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.680 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.800 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.460 0.000</postfx_vignetting_contrast>
+		<postfx_vignetting_col_r>0.020 0.000</postfx_vignetting_col_r>
+		<postfx_vignetting_col_g>0.025 0.000</postfx_vignetting_col_g>
+		<postfx_vignetting_col_b>0.045 0.000</postfx_vignetting_col_b>
+		<light_dir_mult>0.720 0.000</light_dir_mult>
+		<postfx_grad_top_col_r>0.784 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.872 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.968 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.768 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.848 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.920 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.648 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.768 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.904 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_night_9" numMods="17" userFlags="0">
+		<postfx_desaturation>0.505 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.765 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.800 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.480 0.000</postfx_vignetting_contrast>
+		<postfx_vignetting_col_r>0.020 0.000</postfx_vignetting_col_r>
+		<postfx_vignetting_col_g>0.025 0.000</postfx_vignetting_col_g>
+		<postfx_vignetting_col_b>0.045 0.000</postfx_vignetting_col_b>
+		<light_dir_mult>0.685 0.000</light_dir_mult>
+		<postfx_grad_top_col_r>0.757 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.856 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.964 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.739 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.829 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.910 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.604 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.739 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.892 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+	<modifier name="bs_apoc_night_10" numMods="17" userFlags="0">
+		<postfx_desaturation>0.450 0.000</postfx_desaturation>
+		<postfx_vignetting_intensity>0.850 0.000</postfx_vignetting_intensity>
+		<postfx_vignetting_radius>0.800 0.000</postfx_vignetting_radius>
+		<postfx_vignetting_contrast>0.500 0.000</postfx_vignetting_contrast>
+		<postfx_vignetting_col_r>0.020 0.000</postfx_vignetting_col_r>
+		<postfx_vignetting_col_g>0.025 0.000</postfx_vignetting_col_g>
+		<postfx_vignetting_col_b>0.045 0.000</postfx_vignetting_col_b>
+		<light_dir_mult>0.650 0.000</light_dir_mult>
+		<postfx_grad_top_col_r>0.730 0.000</postfx_grad_top_col_r>
+		<postfx_grad_top_col_g>0.840 0.000</postfx_grad_top_col_g>
+		<postfx_grad_top_col_b>0.960 0.000</postfx_grad_top_col_b>
+		<postfx_grad_middle_col_r>0.710 0.000</postfx_grad_middle_col_r>
+		<postfx_grad_middle_col_g>0.810 0.000</postfx_grad_middle_col_g>
+		<postfx_grad_middle_col_b>0.900 0.000</postfx_grad_middle_col_b>
+		<postfx_grad_bottom_col_r>0.560 0.000</postfx_grad_bottom_col_r>
+		<postfx_grad_bottom_col_g>0.710 0.000</postfx_grad_bottom_col_g>
+		<postfx_grad_bottom_col_b>0.880 0.000</postfx_grad_bottom_col_b>
+	</modifier>
+</timecycle_modifier_data>

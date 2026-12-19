@@ -191,6 +191,8 @@ local function report(id, region, headshot, weaponHash, dist, point)
         Zombies.HitMarker(headshot)
     end
 end
+-- cl_melee.lua reports its contacts through this, so melee and gunfire share one door to the server
+Zombies.ReportHit = report
 
 -- Crippled walker (legs gone)
 
@@ -221,7 +223,11 @@ RegisterNetEvent('bs:z:crippled', function(id)
         if not ped or not DoesEntityExist(ped) or IsEntityDead(ped) then return end
         if IsPedRagdoll(ped) or not CanPedRagdoll(ped) then return end
         if NetworkGetEntityIsNetworked(ped) and not NetworkHasControlOfEntity(ped) then return end
-        pcall(SetPedToRagdoll, ped, 1200, 1200, 0, false, false, false)
+        -- cl_crawl.lua ends this fall on the ground and poses the crawl before the engine's get-up can start
+        local fallMs = math.floor(tonumber((Zombies.Crawl or {}).crippleFallMs) or 1200)
+        if pcall(SetPedToRagdoll, ped, fallMs, fallMs, 0, false, false, false) then
+            entry.crippleFallAt, entry.crippleFallMs = GetGameTimer(), fallMs
+        end
     end)
 end)
 
@@ -322,60 +328,7 @@ CreateThread(function()
     end
 end)
 
--- MELEE
-
--- Melee sweeps an arc in front of the player instead of tracing a ray
-local function onMeleeSwing()
-    local ped = PlayerPedId()
-    local at = GetEntityCoords(ped)
-    local fwd = GetEntityForwardVector(ped)
-
-    local range = D.meleeRange or 2.4
-    local halfAngle = math.rad(D.meleeHalfAngle or 60.0)
-
-    local bestId, bestPed, bestDist = nil, nil, math.huge
-
-    for _, entry in pairs(Zed.live or {}) do
-        if entry.ped and DoesEntityExist(entry.ped) and not entry.dying then
-            local to = GetEntityCoords(entry.ped)
-            local d = #(to - at)
-            if d <= range and d < bestDist then
-                local dir = (to - at)
-                local len = #dir
-                if len > 0.01 then
-                    dir = dir / len
-                    local dot = (dir.x * fwd.x) + (dir.y * fwd.y)
-                    if dot > math.cos(halfAngle) then
-                        bestId, bestPed, bestDist = entry.id, entry.ped, d
-                    end
-                end
-            end
-        end
-    end
-
-    if not bestId then return end
-
-    -- Melee region comes from where the swing lands: chest height on a standing walker is a torso hit
-    local aim = GetEntityCoords(bestPed) + vector3(0.0, 0.0, 0.45)
-    local region, headshot = regionForImpact(bestPed, aim)
-
-    local _, weaponHash = GetCurrentPedWeapon(ped, true)
-    report(bestId, region, headshot, weaponHash or 0, bestDist, aim)
-end
-
-CreateThread(function()
-    local wasSwinging = false
-    while true do
-        Wait(0)
-        local ped = PlayerPedId()
-        local swinging = IsPedPerformingMeleeAction(ped)
-
-        if swinging and not wasSwinging then onMeleeSwing() end
-        wasSwinging = swinging
-
-        if not swinging then Wait(80) end
-    end
-end)
+-- MELEE: client/cl_melee.lua (contact detector, and the old cone when Zombies.Melee.contact is off)
 
 -- /ztest damage - checks every rule in this file against a real walker and prints pass or fail.
 

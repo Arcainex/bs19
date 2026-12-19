@@ -2,100 +2,76 @@
 
 local Equip = { last = nil, stats = {}, backpackBase = nil }
 
-local function clearBackpackProp()
-    if Equip.backpackProp and DoesEntityExist(Equip.backpackProp) then
-        DeleteEntity(Equip.backpackProp)
+local function restoreBag(ped)
+    local base = Equip.backpackBase
+    if base and Equip.basePed == ped and DoesEntityExist(ped) then
+        SetPedComponentVariation(ped, 5, base.d, base.t, base.p)
     end
-    Equip.backpackProp, Equip.backpackModel, Equip.backpackPed = nil, nil, nil
+    Equip.backpackBase = nil
 end
 
-local function showBackpackProp(ped, family, stage, fit)
-    stage = math.max(1, math.min(5, tonumber(stage) or 1))
-    local model = GetHashKey(('bs_pack_%s_%d'):format(family, stage))
-    if Equip.backpackModel == model and Equip.backpackPed == ped
-        and Equip.backpackProp and DoesEntityExist(Equip.backpackProp) then return true end
-    clearBackpackProp()
-    if not IsModelInCdimage(model) then return false end
-    RequestModel(model)
-    local deadline = GetGameTimer() + 2000
-    while not HasModelLoaded(model) and GetGameTimer() < deadline do Wait(0) end
-    if not HasModelLoaded(model) then return false end
-    local at = GetEntityCoords(ped)
-    local object = CreateObjectNoOffset(model, at.x, at.y, at.z, true, true, false)
-    SetModelAsNoLongerNeeded(model)
-    if object == 0 or not DoesEntityExist(object) then return false end
-    SetEntityCollision(object, false, false)
-    AttachEntityToEntity(object, ped, GetPedBoneIndex(ped, 24818),
-        fit.x, fit.y, fit.z, fit.rx, fit.ry, fit.rz,
-        false, false, false, false, 2, true)
-    Equip.backpackProp, Equip.backpackModel, Equip.backpackPed = object, model, ped
-    return true
+local function syncBackpackVisual()
+    local ped = PlayerPedId()
+    if not DoesEntityExist(ped) then return end
+    if Equip.basePed ~= ped then
+        Equip.backpackBase = nil
+    end
+    Equip.basePed = ped
+    local item = Clothing.Items[Equip.last and Equip.last.backpack or '']
+    local vis = Equip.packVisual
+    if not item or (vis and vis.hidden) then restoreBag(ped) return end
+    local sex = GetEntityModel(ped) == GetHashKey('mp_f_freemode_01') and 'female' or 'male'
+    local legacy = (vis and vis[sex]) or (item.data.wear and item.data.wear[sex])
+    if not legacy then restoreBag(ped) return end
+    if not Equip.backpackBase then
+        Equip.backpackBase = { d=GetPedDrawableVariation(ped,5), t=GetPedTextureVariation(ped,5),
+            p=GetPedPaletteVariation(ped,5) }
+    end
+    if (GetPedDrawableVariation(ped, 5) ~= legacy.d or GetPedTextureVariation(ped, 5) ~= (legacy.t or 0)) then
+        SetPedComponentVariation(ped, 5, legacy.d, legacy.t or 0, 0)
+    end
 end
 
 AddEventHandler('onResourceStop', function(resource)
-    if resource == GetCurrentResourceName() then clearBackpackProp() end
+    if resource == GetCurrentResourceName() then restoreBag(PlayerPedId()) end
 end)
 
--- Wardrobe clothing stays authoritative.
-local function syncBackpackVisual()
-    local ped = PlayerPedId()
-    if not ped or ped == 0 or not DoesEntityExist(ped) then return end
+AddEventHandler('bs:hook:player:unloaded', function()
 
-    -- The server sends the chosen look (packVisual), or hidden. Falls back to the item's default look.
-    local itemName = Equip.last and Equip.last.backpack
-    local def = itemName and Clothing and Clothing.Items and Clothing.Items[itemName]
-    local vis = Equip.packVisual
-    local wear = (vis and not vis.hidden and vis) or (not vis and def and def.data and def.data.wear) or nil
-    local model = GetEntityModel(ped)
-    local key = model == GetHashKey('mp_f_freemode_01') and 'female' or 'male'
-    local look = wear and wear[key]
-    if Equip.basePed and Equip.basePed ~= ped then Equip.backpackBase = nil end
-    Equip.basePed = ped
-    local family = vis and vis.family
-    local fit = Clothing.BackpackFit and Clothing.BackpackFit[key]
-    local useProp = Clothing.UseCustomBackpackProps and family and fit and not Equip.hiddenOverride and not vis.hidden
-        and showBackpackProp(ped, family, vis.fillStage, fit)
-    if not useProp then clearBackpackProp() end
+    restoreBag(PlayerPedId())
+    Equip.last, Equip.packVisual, Equip.basePed = nil, nil, nil
+    Equip.stats, Equip.weight, Equip.maxWeight = {}, nil, nil
+end)
 
-    if useProp then
-        if not Equip.backpackBase then
-            Equip.backpackBase = {
-                drawable = GetPedDrawableVariation(ped, 5),
-                texture = GetPedTextureVariation(ped, 5),
-                palette = GetPedPaletteVariation(ped, 5),
-            }
-        end
-        if GetPedDrawableVariation(ped, 5) ~= 0 then
-            SetPedComponentVariation(ped, 5, 0, 0, 0)
-        end
-        return
-    end
-    if Equip.hiddenOverride then look = nil end
-    if look then
-        if not Equip.backpackBase then
-            Equip.backpackBase = {
-                drawable = GetPedDrawableVariation(ped, 5),
-                texture = GetPedTextureVariation(ped, 5),
-                palette = GetPedPaletteVariation(ped, 5),
-            }
-        end
-        SetPedComponentVariation(ped, 5, look.d or 0, look.t or 0, 0)
-    elseif Equip.backpackBase then
-        local base = Equip.backpackBase
-        SetPedComponentVariation(ped, 5, base.drawable, base.texture, base.palette or 0)
-        Equip.backpackBase = nil
-    end
+local function backpackAppearance()
+    if not (Equip.last and Equip.last.backpack) then return 'none' end
+    local visual = Equip.packVisual
+    return visual and visual.hidden and 'off' or 'on', visual and visual.bagId
 end
 
+local function setBackpackVisible(visible, expectedBagId)
+    local state, bagId = backpackAppearance()
+    if type(visible) ~= 'boolean' or state == 'none' or (expectedBagId and bagId ~= expectedBagId) then
+        return false
+    end
+    if visible == (state == 'on') then return true end
+    local result = BSB.Await('inventory:packLook', 8000, nil, not visible, expectedBagId or bagId)
+    return result and result.ok == true or false
+end
+
+exports('GetBackpackAppearance', backpackAppearance)
+exports('SetBackpackVisible', setBackpackVisible)
+
+-- Existing callers pass the desired hidden state. Inventory remains the source
+-- of truth for both the wardrobe and the inventory pack appearance control.
 RegisterNetEvent('bs:inventory:backpackAppearance', function(hidden)
-    Equip.hiddenOverride = hidden and true or false
-    syncBackpackVisual()
+    CreateThread(function() setBackpackVisible(not hidden) end)
 end)
 
 CreateThread(function()
     while true do
         Wait(1000)
-        if Equip.basePed and Equip.basePed ~= PlayerPedId() then syncBackpackVisual() end
+        if Equip.last and Equip.last.backpack then syncBackpackVisual() end
     end
 end)
 -- Bookkeeping only. `worn` is slot id to item name for everything equipped

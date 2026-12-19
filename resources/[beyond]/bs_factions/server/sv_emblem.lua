@@ -176,12 +176,3 @@ CreateThread(function()
     pushBanners()
 end)
 
--- Public badge artwork used by the weapon sticker collection.
-exports('GetStickerEmblems',function()
-    local ids={};for id in pairs(C.Registry)do ids[#ids+1]=id end;table.sort(ids)
-    local out={}
-    for i=1,math.min(32,#ids)do local id=ids[i];local f=C.Registry[id]
-        out[#out+1]={id=id,label=f.label or id,emblem=FactionEmblem(id),logo=f.logo}
-    end
-    return out
-end)

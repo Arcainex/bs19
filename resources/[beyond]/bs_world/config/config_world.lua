@@ -90,3 +90,41 @@ World.Environment = {
         'SE_Carwash_Music_Emitter',
     },
 }
+
+-- Apocalypse colour grade: a streamed timecycle modifier (data/apoc_timecycle.xml) held in the extra slot.
+-- It steps aside for any other effect that uses that slot and takes the slot back when that effect ends.
+-- The grade belongs to the client: each player's own switch (ESC settings, or /worldgrade) decides whether
+-- it is on their screen, and nothing on the server - this config, the clock, forced or synced weather -
+-- turns it off for a player who switched it on. Editing the XML needs a client reconnect; everything
+-- below applies live.
+World.Grade = {
+    -- The DEFAULT for a player who has never touched the switch. Not a veto: a player who switches the
+    -- grade on keeps it on with this false, and one who switches it off keeps it off with this true.
+    -- Set playerToggle = false to make this the only answer for everyone.
+    enabled       = false,
+    -- 0.0 .. 1.0 in steps of 0.1, how much of the look is blended in.
+    strength      = 0.6,
+    -- Night variant (less sun, moon and sky light): multiplier on strength during the night hours.
+    -- 0 keeps the day look all night.
+    nightDarkness = 1.3,
+    nightStart    = 21,     -- game hour the night variant starts
+    nightEnd      = 5,      -- game hour it ends
+    -- Players may switch the grade for themselves (ESC settings, /worldgrade).
+    -- false takes the choice away and pins everyone to `enabled`.
+    playerToggle  = true,
+    -- Strength given to the extra timecycle slot itself (0 .. 1). The slot keeps whatever the last
+    -- effect left there, so it is set every time: 1.0 renders the step as the file describes it,
+    -- lower tones the whole grade down without touching the file.
+    slotStrength  = 1.0,
+    modifier      = 'bs_apoc',
+    nightModifier = 'bs_apoc_night',
+    -- data/apoc_timecycle.xml is a STREAMED timecycle file: the client reads it when it connects, and a
+    -- client that never got it (first join after the file changed, a build that rejected the file) has no
+    -- bs_apoc modifier at all. Setting a modifier the game does not know is silent, which is exactly how
+    -- the grade ends up doing literally nothing. cl_grade.lua probes bs_apoc once and, when it is not
+    -- there, uses the first of these STOCK GTA modifiers that is - stock names need no streamed file, so
+    -- something always renders. /gradedebug prints which source is live and what the probes found.
+    fallback      = { 'spectator5', 'spectator10', 'hud_def_blur' },
+    fadeMs        = 1500,   -- fade in, out and between day and night
+    checkInterval = 250,    -- ms between slot checks; the modifier and its strength are re-asserted every one
+}

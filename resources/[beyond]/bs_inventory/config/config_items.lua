@@ -19,6 +19,7 @@ Items.Definitions = {
     scrap_metal   = { label = 'Scrap metal',    category = 'material',weight = 0.25, w = 1, h = 1, stack = 50, usable = false, value = 6 },
     cloth         = { label = 'Cloth',          category = 'material',weight = 0.1, w = 1, h = 1, stack = 50, usable = false, value = 4 },
     wood_plank    = { label = 'Wooden plank',   category = 'material',weight = 0.4, w = 2, h = 1, stack = 50, usable = false, value = 5 },
+    home_lock_kit = { label = 'Door lock kit', category = 'construction', weight = 1.5, w = 1, h = 2, stack = 1, usable = false, value = 250 },
     faction_flag = { label = 'Outpost flag kit', category = 'construction', weight = 5.0, w = 2, h = 3, stack = 1, usable = false, value = 350 },
     safezone_flag = { label = 'Safezone flag', category = 'construction', weight = 8.0, w = 2, h = 3, stack = 1, usable = false, value = 1500 },
     -- Electrical salvage: copper is pulled from electrical boxes, wire is crafted from it.
@@ -90,7 +91,20 @@ Items.Definitions = {
     fuel_tank     = { label = 'Fuel tank',      category = 'vehicle', weight = 9.0, w = 3, h = 2, stack = 1, usable = false, value = 360 },
     brake_pads    = { label = 'Brake pads',     category = 'vehicle', weight = 1.4, w = 1, h = 2, stack = 4, usable = false, value = 180 },
     tyre          = { label = 'Tyre',           category = 'vehicle', weight = 7.0, w = 2, h = 2, stack = 2, usable = false, value = 200 },
+    weapon_cleaning_kit = { label = 'Weapon cleaning kit', category = 'tool', weight = 0.25, w = 1, h = 1, stack = 5, usable = false, value = 80 },
     repair_kit    = { label = 'Repair kit',     category = 'vehicle', weight = 3.2, w = 2, h = 2, stack = 2, usable = false, value = 260 },
+    tow_rope      = { label = 'Tow rope',       category = 'vehicle', weight = 2.5, w = 2, h = 2, stack = 1, usable = true,  value = 220, data = { handled = true, useEvent = 'bs:vehicles:towRope:use' } },
+    -- Vehicle parts and upgrades fitted from the vehicle's dot (bs_vehicles, Vehicles.Parts). Parts carry their condition, so they do not stack.
+    car_engine    = { label = 'Engine',              category = 'vehicle', weight = 25.0, w = 3, h = 3, stack = 1, usable = false, value = 1800 },
+    tyre_set      = { label = 'Set of tyres',        category = 'vehicle', weight = 18.0, w = 3, h = 3, stack = 1, usable = false, value = 700 },
+    car_radiator  = { label = 'Radiator',            category = 'vehicle', weight = 7.0, w = 2, h = 2, stack = 1, usable = false, value = 420 },
+    fuel_pump     = { label = 'Fuel pump',           category = 'vehicle', weight = 1.8, w = 1, h = 2, stack = 1, usable = false, value = 380 },
+    armour_plates = { label = 'Armour plates',       category = 'vehicle', weight = 20.0, w = 3, h = 3, stack = 1, usable = false, value = 1500 },
+    ram_bar       = { label = 'Ram bar',             category = 'vehicle', weight = 14.0, w = 3, h = 2, stack = 1, usable = false, value = 950 },
+    roof_rack     = { label = 'Roof rack',           category = 'vehicle', weight = 9.0, w = 3, h = 2, stack = 1, usable = false, value = 600 },
+    aux_fuel_tank = { label = 'Auxiliary fuel tank', category = 'vehicle', weight = 10.0, w = 3, h = 2, stack = 1, usable = false, value = 800 },
+    lift_kit      = { label = 'Lift kit',            category = 'vehicle', weight = 12.0, w = 2, h = 3, stack = 1, usable = false, value = 1100 },
+    offroad_wheels= { label = 'Off-road wheels',     category = 'vehicle', weight = 20.0, w = 3, h = 3, stack = 1, usable = false, value = 1200 },
     -- Tools that wear out: `durability` in item data is the number of uses.
     shovel        = { label = 'Shovel',         category = 'tool',    weight = 2.8, w = 1, h = 3, stack = 1, usable = false, value = 140, data = { tool = 'digging', durability = 60 } },
 

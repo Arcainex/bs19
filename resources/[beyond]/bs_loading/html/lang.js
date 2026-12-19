@@ -1,4 +1,4 @@
-// Loading-screen catalogs. Server language arrives with the connection handover.
+// Loading-screen catalogs. Saved account language, or the server default, arrives with the connection handover.
 const LANGS = {
 en: {
   "day": "DAY",

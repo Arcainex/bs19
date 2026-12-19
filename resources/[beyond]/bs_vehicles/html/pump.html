@@ -2,8 +2,14 @@
 <html>
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="pump.css">
-<link rel="stylesheet" href="scrap.css">
+<!-- Theme packs (--t-* tokens) so the dossier panel recolours with the rest of the framework. -->
+<script src="nui://bs_ui/html/shared/theme.js?v=20261120veh"></script>
+<script src="nui://bs_ui/html/js/i18n.js?v=20261120veh"></script>
+<script src="nui://bs_ui/html/js/icons.js?v=20261120veh"></script>
+<!-- Bump v= by hand on every change to these files, or the client serves the old ones. -->
+<link rel="stylesheet" href="pump.css?v=20261120veh">
+<link rel="stylesheet" href="scrap.css?v=20261120veh">
+<link rel="stylesheet" href="vehicle.css?v=20261120veh">
 </head>
 <body>
 <div id="panel" class="panel hidden">
@@ -60,8 +66,9 @@
     <div class="sc-name" id="scName"></div>
     <div class="sc-hint" id="scHint"></div>
 </div>
-<script src="pump.js"></script>
-<script src="scrap.js"></script>
-<script src="inspection.js"></script>
+<script src="pump.js?v=20261120veh"></script>
+<script src="scrap.js?v=20261120veh"></script>
+<script src="inspection.js?v=20261120veh"></script>
+<script src="vehicle.js?v=20261120veh"></script>
 </body>
 </html>

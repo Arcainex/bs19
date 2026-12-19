@@ -17,6 +17,7 @@ shared_scripts {
     'config/config_classes.lua',
     'config/config_characters.lua',
     'config/config_needs.lua',
+    'config/config_secure.lua',
     'shared/sh_framework.lua',
     -- Standalone-safe; kept after sh_framework so it picks up BS.Log.
     'shared/sh_services.lua',
@@ -30,11 +31,13 @@ client_scripts {
     -- cl_callback.lua removed: BSB (shared/sh_bridge.lua) now covers it with BSB.RegisterClientCallback / BSB.AwaitClient.
     'client/cl_player.lua',
     'client/cl_needs.lua',
+    'client/cl_stats.lua',
     'client/cl_outfit.lua',
     'client/cl_spawn.lua',
     'client/cl_unstick.lua',
     'client/cl_teleport.lua',   -- shared safe teleport (export SafeTeleport)
     'client/cl_streaming.lua',  -- focus watchdog + /refreshtextures
+    'client/cl_ground.lua',     -- standing NPCs on the ground (export SettlePedOnGround) + /npcground
 }
 
 server_scripts {
@@ -47,6 +50,8 @@ server_scripts {
     'server/sv_characters.lua',
     'server/sv_survivor_link.lua',
     'server/sv_needs.lua',
+    'server/sv_secure.lua',
+    'server/sv_stats.lua',
     'server/sv_outfit.lua',
     'server/sv_rewards.lua',
     'server/sv_commands.lua',

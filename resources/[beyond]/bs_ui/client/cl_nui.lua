@@ -84,3 +84,5 @@ exports('Open', Nui.Open)
 exports('Close', Nui.Close)
 exports('Send', Nui.Send)
 exports('IsFocused', function() return Nui.focused end)
+-- Menus ask this on open and pass the answer to their page, which then calls BSGamepad.enable().
+exports('GamepadEnabled', function() return type(UI.Gamepad) == 'table' and UI.Gamepad.enabled == true end)

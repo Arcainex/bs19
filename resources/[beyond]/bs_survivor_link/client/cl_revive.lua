@@ -1,21 +1,15 @@
--- Reviving the companion: kneel beside him, inject, and a short wake-up effect when he comes round.
+-- Reviving the companion. The kneel itself belongs to bs_interactions: Containers.Settings.kneelAnim is the
+-- framework's medic kneel (amb@medic@standing@kneel@base holds the pose, the tendtodead idle supplies the hand
+-- motion on top of it) and RunSearch plays it, cancels it on movement and clears it at the end. This file only
+-- owns the syringe in your hand and the wake-up effect, so there is one kneel in the codebase, not two.
 BSLinkRevive={}
--- First set that loads wins, so a missing dictionary never leaves you standing still.
-local SETS={
-    {dict='amb@medic@standing@tendtodead@idle_a',clip='idle_a'},
-    {dict='amb@medic@standing@kneel@base',clip='base'},
-}
 local SYRINGE=joaat('prop_syringe_01')
+-- SKEL_R_Hand. A bone ID, which is what GetPedBoneIndex takes; GetEntityBoneIndexByName takes a name string.
 local R_HAND=57005
-local prop
+-- Groggy walk he wears for a while after he wakes.
+local GROGGY='move_m@injured'
+local prop,lastStep
 
-local function loadDict(dict)
-    if HasAnimDictLoaded(dict)then return true end
-    RequestAnimDict(dict)
-    local untilAt=GetGameTimer()+2500
-    while not HasAnimDictLoaded(dict)and GetGameTimer()<untilAt do Wait(20)end
-    return HasAnimDictLoaded(dict)
-end
 local function loadModel(model)
     if not IsModelInCdimage(model)then return false end
     RequestModel(model)
@@ -28,36 +22,57 @@ local function dropProp()
     prop=nil
 end
 
--- Returns the anim set that is playing, or nil when none loaded.
-function BSLinkRevive.Start(target,duration)
+-- Face him and put the syringe in your hand, all of it before the progress bar starts.
+--
+-- This used to play its own clip first and then hand over to RunSearch, which cannot work: RunSearch opens by
+-- deselecting the held weapon (SetPedCurrentWeaponVisible with deselect) over the top of the clip that had just
+-- started, and the clip was given the full revive duration while the bar only started once the syringe model had
+-- finished streaming - up to 2.5 s later - so the pose ran out before the bar did. On top of that the clip it
+-- picked was the standing tendtodead idle, which is the layer that goes on top of the kneel, never the kneel.
+-- @return boolean whether the syringe made it into your hand
+function BSLinkRevive.Prepare(target)
     local me=PlayerPedId()
     if target and DoesEntityExist(target)then
         TaskTurnPedToFaceEntity(me,target,700);Wait(700)
     end
-    local used
-    for _,set in ipairs(SETS)do
-        if loadDict(set.dict)then used=set;break end
-    end
-    if used then TaskPlayAnim(me,used.dict,used.clip,3.0,-3.0,duration or -1,1,0,false,false,false)end
-    if loadModel(SYRINGE)then
-        dropProp()
-        local at=GetEntityCoords(me)
-        prop=CreateObject(SYRINGE,at.x,at.y,at.z+0.2,false,false,false)
-        SetEntityCollision(prop,false,false)
-        AttachEntityToEntity(prop,me,GetPedBoneIndex(me,R_HAND),0.11,0.02,-0.02,-80.0,0.0,0.0,true,true,false,false,1,true)
-        SetModelAsNoLongerNeeded(SYRINGE)
-    end
-    return used
+    dropProp()
+    if not loadModel(SYRINGE)then lastStep='model';return false end
+    local at=GetEntityCoords(me)
+    prop=CreateObject(SYRINGE,at.x,at.y,at.z+0.2,false,false,false)
+    if not prop or not DoesEntityExist(prop)then prop=nil;lastStep='object';return false end
+    SetEntityCollision(prop,false,false)
+    AttachEntityToEntity(prop,me,GetPedBoneIndex(me,R_HAND),0.11,0.02,-0.02,-80.0,0.0,0.0,true,true,false,false,1,true)
+    SetModelAsNoLongerNeeded(SYRINGE)
+    lastStep='attached'
+    return true
 end
-function BSLinkRevive.Stop(used)
-    local me=PlayerPedId()
-    if used then StopAnimTask(me,used.dict,used.clip,2.0);RemoveAnimDict(used.dict)end
-    ClearPedTasks(me)
+-- RunSearch already ended the pose; only the prop is ours to clean up.
+function BSLinkRevive.Finish()
     dropProp()
 end
 
+-- Read-only asset check for /linkprobe: a wrong model name or a missing kneel dict can only be seen in game.
+-- bs_interactions owns the authoritative pair in Containers.Settings.kneelAnim, but its config is a plain
+-- (non-@) shared_script, so that global does not reach this resource. These are the same two dicts; if the
+-- probe says one of them does not load, bs_interactions cannot kneel either and that is where to change it.
+local KNEEL_BASE,KNEEL_WORK='amb@medic@standing@kneel@base','amb@medic@standing@tendtodead@idle_a'
+function BSLinkRevive.Probe()
+    local function dict(name)
+        if not HasAnimDictLoaded(name)then RequestAnimDict(name)end
+        return ('%s loaded=%s'):format(name,tostring(HasAnimDictLoaded(name)))
+    end
+    return {
+        model=('prop_syringe_01 inCdimage=%s loaded=%s'):format(tostring(IsModelInCdimage(SYRINGE)),tostring(HasModelLoaded(SYRINGE))),
+        bone=('SKEL_R_Hand(%d) index=%s'):format(R_HAND,tostring(GetPedBoneIndex(PlayerPedId(),R_HAND))),
+        kneelBase=dict(KNEEL_BASE),
+        kneelWork=dict(KNEEL_WORK),
+        groggy=('%s loaded=%s'):format(GROGGY,tostring(HasAnimSetLoaded(GROGGY))),
+        lastStep=tostring(lastStep),
+        prop=prop and DoesEntityExist(prop)and 'attached'or 'none',
+    }
+end
+
 -- Groggy for a while after he wakes: short flash for you, limp walk for him.
-local GROGGY='move_m@injured'
 function BSLinkRevive.Wake(ped)
     AnimpostfxPlay('FocusIn',0,false)
     SetTimeout(1400,function()AnimpostfxStop('FocusIn');AnimpostfxPlay('FocusOut',0,false)end)
@@ -71,4 +86,5 @@ function BSLinkRevive.Wake(ped)
         SetTimeout(20000,function()if DoesEntityExist(ped)then ResetPedMovementClipset(ped,0.5)end end)
     end
 end
+AddEventHandler('bs:hook:player:unloaded',function()dropProp()end)
 AddEventHandler('onResourceStop',function(res)if res==GetCurrentResourceName()then dropProp()end end)

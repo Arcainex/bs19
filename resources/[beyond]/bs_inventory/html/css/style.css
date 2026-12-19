@@ -267,6 +267,36 @@ html, body {
 .catfilter button:hover { color: var(--bone); border-color: rgba(var(--t-acc, 224,140,70), .5); }
 .catfilter button.is-active { color: var(--soot); background: var(--amber); border-color: var(--amber); }
 
+/* STACK / TIDY: same plate as the filter buttons, dashed until pressed so they read as actions, not filters */
+.orgbtns { display: flex; gap: 3px; }
+.orgbtn {
+    position: relative;
+    background: rgba(var(--t-shade, 0,0,0), calc(.35 * var(--t-shade-k, 1)));
+    border: 1px dashed var(--line);
+    color: var(--dust);
+    font: 600 8px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+    padding: 5px 9px; cursor: pointer;
+    transition: color .12s, border-color .12s, background .12s, opacity .12s;
+}
+.orgbtn:hover:not(:disabled) { color: var(--bone); border-style: solid; border-color: rgba(var(--t-acc, 224,140,70), .6); }
+.orgbtn:active:not(:disabled) { color: var(--soot); background: var(--amber); border-color: var(--amber); }
+.orgbtn:disabled { opacity: .45; cursor: default; }
+.orgbtn.is-busy { border-style: solid; border-color: rgba(var(--t-acc, 224,140,70), .6); color: var(--amber); }
+.orgbtn[hidden] { display: none; }
+.orgbtn.is-refused { border-style: solid; color: var(--danger); }
+/* Refusals use the shared .is-refused flash (flashBar). A finished run gets the same tag in the accent colour. */
+.orgbtn.is-done { border-style: solid; border-color: rgba(var(--t-acc, 224,140,70), .6); color: var(--bone); }
+.orgbtn.is-done[data-why]::after {
+    content: attr(data-why);
+    position: absolute; left: 50%; bottom: calc(100% + 5px);
+    transform: translateX(-50%);
+    padding: 4px 8px; white-space: nowrap; z-index: 30;
+    background: var(--panel2); border: 1px solid rgba(var(--t-acc, 224,140,70), .6);
+    font: 600 8px/1 var(--mono); letter-spacing: .1em;
+    text-transform: uppercase; color: var(--bone);
+    pointer-events: none;
+}
+
 .hollow {
     margin: auto; padding: 20px;
     font-size: 10px; line-height: 1.7; color: var(--dust);
@@ -1121,15 +1151,12 @@ input[type=range]:disabled { cursor: default; }/* menus and modals */
     position: absolute; top: 3px; left: 4px;
     font: 700 8px/1 var(--mono); letter-spacing: .12em; color: var(--dust);
 }
-.gear__slot:not(.has-item) .gear__label { inset: 0; display: flex; align-items: center; justify-content: center; opacity: .55; }/* snapshot cover: opaque: the camera is elsewhere while it is up. */
-
-
-.capcover {
-    position: fixed; inset: 0; z-index: 200;
-    display: flex; align-items: center; justify-content: center;
-    background: radial-gradient(ellipse at 40% 50%, rgb(var(--t-bg, 21,21,18)), rgba(var(--t-shade, 5,5,5), calc(1 * var(--t-shade-k, 1))) 75%);
+.gear__slot:not(.has-item) .gear__label { inset: 0; display: flex; align-items: center; justify-content: center; opacity: .55; }
+.capture-backdrop {
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
 }
-.capcover span { font: 700 11px/1 var(--mono); letter-spacing: .35em; color: var(--dust); animation: critPulse 1s ease-in-out infinite; }/* search / sort bar */
+.capture-backdrop > * { display: block; width: 100%; height: 100%; }
+/* search / sort bar */
 
 
 .invsearch, .invsort {
@@ -1265,7 +1292,12 @@ input[type=range]:disabled { cursor: default; }/* menus and modals */
 .booster__cd { z-index: 3; }/* A worn backpack adds rows; the bag scrolls instead of pushing the panel. */
 
 
-#playerGrid { max-height: calc((var(--cell) + var(--gap, 2px)) * 8 + 20px); overflow-y: auto; }
+#playerGrid {
+    --cell: calc((var(--carried-width, 100%) - (var(--cols, 10) - 1) * var(--gap)) / var(--cols, 10));
+    max-height: calc((clamp(42px, calc(4.4vh / var(--ui-scale, 1)), 64px) + var(--gap)) * 8 + 20px);
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
 #playerGrid::-webkit-scrollbar { width: 5px; }
 #playerGrid::-webkit-scrollbar-thumb { background: rgba(var(--t-acc, 224,140,70), .4); }/* locked VIP choice in a segmented picker */
 
@@ -1287,7 +1319,16 @@ input[type=range]:disabled { cursor: default; }/* menus and modals */
 .bagbox__look { background: rgba(var(--t-shade, 0,0,0), calc(.45 * var(--t-shade-k, 1))); color: var(--bone); border: 1px solid var(--line); font: 10px var(--mono); padding: 2px 4px; max-width: 110px; }
 .bagbox__btn { background: rgba(var(--t-ink, 240,235,221), .05); border: 1px solid var(--line); color: var(--bone); font: 10px var(--mono); letter-spacing: 1px; padding: 3px 7px; cursor: pointer; }
 .bagbox__btn:hover, .bagbox__btn.is-on { border-color: var(--amber); color: var(--amber); }
-.grid--bag { padding: 6px; }/* The left dossier scrolls independently of the item grids. */
+#vestBox { width: 100%; min-width: 0; }
+.bagbox__head { flex-wrap: wrap; }
+.bagbox__title, #packOpenTitle { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+#packOpen { max-width: 100%; flex-wrap: wrap; }
+#packBox { width: max(410px, calc(var(--pack-cols, 8) * (var(--cell) + var(--gap)) + 22px)); }
+.grid--bag {
+    padding: 6px;
+    min-width: 0;
+    --cell: min(clamp(42px, calc(4.4vh / var(--ui-scale, 1)), 64px), calc((var(--carried-width, 100%) - (var(--cols, 8) - 1) * var(--gap)) / var(--cols, 8)));
+}/* The left dossier scrolls independently of the item grids. */
 
 
 .col--character { overflow-y: auto; overscroll-behavior: contain; padding-right: 5px; }

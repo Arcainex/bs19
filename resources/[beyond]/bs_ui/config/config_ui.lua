@@ -6,6 +6,7 @@ UI.Settings = {
     hudEnabled      = true,
     hudProvider     = 'auto',       -- auto hides this HUD when a supported replacement is running
     hudPushRate     = 200,          -- ms between state pushes to the NUI
+    statGauges      = true,         -- draw gauges registered through the bs_core stats API
     hideInCutscene  = true,
     scale           = 1.0,
     currencySymbol  = '$',
@@ -258,6 +259,9 @@ UI.HudStyles = {
     { id = 'glow',    label = 'Glow',  vip = true },
     { id = 'plate',   label = 'Plate', vip = true },
 }
+
+-- Controller navigation in NUI menus (bs_ui/html/shared/gamepad.js). Off = pages never start polling the pad.
+UI.Gamepad = { enabled = true }
 
 --- Menu palettes. `vars` are hex colours pushed to every NUI through bs_ui/html/shared/palette.js: accent
 UI.Palettes = {

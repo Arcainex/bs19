@@ -70,6 +70,12 @@ html, body { background: transparent !important; }
 @keyframes ph-pulse { 50% { opacity: .55; } }
 @keyframes ph-down { 50% { background-color: rgba(var(--t-h-bad, 110,43,33), .45); } }
 
-/* Keep distant squad members legible against bright scenery. */
-.ph-row{background:rgba(var(--t-h-bg,10,10,9),.92)}
+/* Let the scene show through while separating the text from bright ground. */
+.ph-row{
+    background: linear-gradient(90deg, rgba(var(--t-h-bg,10,10,9),.64), rgba(var(--t-h-bg,10,10,9),.38));
+    border-top: 1px solid rgba(var(--t-h-ink,240,235,221),.1);
+    border-bottom: 1px solid rgba(var(--t-h-ink,240,235,221),.1);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+}
 .ph-row.is-oor .ph-state{color:var(--t-hud-ink,var(--bs-text,#eee7d9))}

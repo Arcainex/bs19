@@ -178,7 +178,7 @@ Emotes.List = {
 table.insert(Emotes.List, {
     id = 'vip', group = 'emotes', label = 'Supporter',
     items = {
-        { id = 'v_teamidle', label = 'Team idle',      dict = 'anim@heists@heist_corona@team_idle_a', clip = 'idle_a_m2', vip = true },
+        { id = 'v_teamidle', label = 'Team idle',      dict = 'anim@heists@heist_corona@team_idles@male_c', clip = 'idle', vip = true },
         { id = 'v_pace',     label = 'Pace',           scenario = 'WORLD_HUMAN_STAND_IMPATIENT', vip = true },
         { id = 'v_loiter',   label = 'Loiter',         scenario = 'WORLD_HUMAN_BUM_STANDING', vip = true },
         { id = 'v_inspect',  label = 'Inspect ground', scenario = 'WORLD_HUMAN_CROUCH_INSPECT', vip = true },

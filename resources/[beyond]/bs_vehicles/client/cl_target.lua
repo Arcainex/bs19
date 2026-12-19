@@ -128,6 +128,11 @@ AddEventHandler('bs:vehicles:dot:refuel', handler(function(vehicle)
 end))
 
 AddEventHandler('bs:vehicles:dot:diagnose', handler(function(vehicle)
+    -- Vehicles.Repairs: the look ends on the condition screen (faults, field repairs, workshop).
+    if Vehicles.Repairs and Vehicles.Repairs.enabled == true and VehPanel and VehPanel.Inspect then
+        if VehPanel.Inspect(vehicle, true) then return end
+    end
+
     local parts = Wear.Diagnose(vehicle)
     if not parts then
         return notify('warn', L('radial.cant_look'))
@@ -203,14 +208,16 @@ CreateThread(function()
             {
                 label = L('target.look'), labelKey = 'target.look',
                 icon  = 'wrench',
+                -- With the parts feature on these two move inside its menu, so the car dot is not
+                -- carrying two sets of mechanic rows. bsVehParts is kept in step by cl_scavenge.
                 event = 'bs:vehicles:dot:diagnose',
-                filters = { onFoot = true, maxDistance = 3.2 },
+                filters = { onFoot = true, maxDistance = 3.2, playerStateFalse = 'bsVehParts' },
             },
             {
                 label = L('target.fit'), labelKey = 'target.fit',
                 icon  = 'wrench',
                 event = 'bs:vehicles:dot:fit',
-                filters = { onFoot = true, maxDistance = 3.2 },
+                filters = { onFoot = true, maxDistance = 3.2, playerStateFalse = 'bsVehParts' },
             },
             {
                 label = L('target.force'), labelKey = 'target.force',

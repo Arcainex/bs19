@@ -46,12 +46,18 @@ BS.RegisterCommand('whoami', nil, 'Show your identifiers and permission tier', {
     end
 end)
 
+-- Same rules and countdown as ESC > Character select (bs_pause); staff skip them when Pause.Switch.staffBypass is on.
 BS.RegisterCommand('logout', nil, 'Return to the character selection screen', {}, function(src)
     if src <= 0 then return end
-    TriggerEvent(BS.Events.CharacterLogout)
-    BS.UnloadPlayer(src, 'logout')
-    TriggerClientEvent(BS.Events.SessionState, src, 'select')
+    BS.RequestLogout(src)
 end)
+
+BS.RegisterCommand('npcground', 'bs.admin', 'List camp NPCs near you with their height over the ground',
+    { { name = 'radius', help = 'metres (default 80)' } },
+    function(src, args)
+        if src <= 0 then return end
+        TriggerClientEvent('bs:core:npcground', src, tonumber(args[1]))
+    end)
 
 BS.RegisterCommand('savechar', 'bs.admin', 'Force-save your character', {}, function(src, _, _, player)
     if not player then return end

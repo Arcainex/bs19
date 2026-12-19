@@ -290,3 +290,7 @@ end)
 AddEventHandler('bs:ui:opened', function(which)
     if which ~= 'atlas' and open then closeAtlas() end
 end)
+
+-- Dying or leaving the character with this panel open must not leave the cursor behind.
+RegisterNetEvent('bs:medical:died', function() closeAtlas() end)
+AddEventHandler('bs:hook:player:unloaded', function() closeAtlas() end)

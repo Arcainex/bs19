@@ -10,7 +10,7 @@ const RES = (typeof GetParentResourceName === 'function')
 const $ = (id) => document.getElementById(id);
 
 let companionView = false;
-const companionActions = new Set(['close','inventoryReady','move','bodyRefresh','bodyGrabbed']);
+const companionActions = new Set(['close','inventoryReady','move','bodyRefresh','bodyGrabbed','bodyBackdropReady']);
 async function post(endpoint, data = {}) {
     if (companionView && !companionActions.has(endpoint)) return {ok:false,error:'Use trade to exchange items with your companion.'};
     try {
@@ -56,6 +56,20 @@ function onGrid(entry, slot, limit) {
 
 // GRID. Items occupy real cells using their w/h from config_items (a rifle is 1x3, a toolbox 3x2).
 
+// Size each grid independently, including at custom UI scales.
+// The server still defines how many cells exist and which cells an item occupies.
+for (const carriedGrid of [$('playerGrid'), $('vestGrid'), $('packGrid')]) {
+    let gridFrame = 0;
+    const carriedGridSize = new ResizeObserver(([entry]) => {
+        // Defer writes until after layout. Height changes can notify this observer again.
+        cancelAnimationFrame(gridFrame);
+        const width = entry.contentRect.width;
+        if (width <= 0 || carriedGrid.style.getPropertyValue('--carried-width') === width + 'px') return;
+        gridFrame = requestAnimationFrame(() => carriedGrid.style.setProperty('--carried-width', width + 'px'));
+    });
+    carriedGridSize.observe(carriedGrid);
+}
+
 function renderGrid(el, inv, which) {
     const W = (inv && inv.grid && inv.grid.w) || S.grid.w;
     let H = (inv && inv.grid && inv.grid.h) || S.grid.h;
@@ -75,6 +89,7 @@ function renderGrid(el, inv, which) {
     el.classList.toggle('grid--scroll', compact);
 
     el.style.setProperty('--cols', W);
+    if (el.id === 'packGrid') el.parentElement.style.setProperty('--pack-cols', W);
     el.style.setProperty('--rows', H);
     el.innerHTML = '';
 
@@ -312,15 +327,18 @@ function renderBags() {
         if (!drag) return;
         const box = $('packBox');
         const left = Math.max(0, Math.min(uiW() - box.offsetWidth, drag.left + (e.clientX - drag.x) / uiK()));
-        const top = Math.max(0, Math.min(window.innerHeight / uiK() - 90, drag.top + (e.clientY - drag.y) / uiK()));
+        const top = Math.max(0, Math.min(window.innerHeight / uiK() - box.offsetHeight, drag.top + (e.clientY - drag.y) / uiK()));
         box.style.left = `${left}px`; box.style.top = `${top}px`;
     });
     head?.addEventListener('pointerup', () => { drag = null; });
     head?.addEventListener('lostpointercapture', () => { drag = null; });
-    if (sel) sel.addEventListener('change', () => post('packLook', { look: Number(sel.value) }));
+    if (sel) sel.addEventListener('change', () => {
+        const pack = S.player && S.player.pack;
+        if (pack) post('packLook', { look: Number(sel.value), bagId: pack.bagId });
+    });
     if (hide) hide.addEventListener('click', () => {
         const pack = S.player && S.player.pack;
-        if (pack) post('packLook', { hidden: !pack.hidden });
+        if (pack) post('packLook', { hidden: !pack.hidden, bagId: pack.bagId });
     });
 })();
 
@@ -1056,8 +1074,6 @@ function paintPreview() {
 }
 
 function paintSettings() {
-    const fieldViewOn=document.querySelector('[data-setting="fpsEnabled"] button[data-value="true"]');
-    if(fieldViewOn){fieldViewOn.disabled=S.settings.fpsAvailable!==true;fieldViewOn.title=fieldViewOn.disabled?'Enable First-person prototype availability in F1 first.':'';}
     document.querySelectorAll('input[type=color][data-setting]').forEach(input=>{const v=S.settings[input.dataset.setting];if(/^#[0-9a-f]{6}$/i.test(v||''))input.value=v;});
     buildChoiceSegs();
     buildFilterSeg();
@@ -1892,17 +1908,61 @@ function renderChips(list) {
     window.addEventListener('mouseup', () => { down = false; });
 })();
 
-let coverTimer = null;
+let backdropId = 0;
+function clearBodyBackdrop() {
+    const backdrop = $('captureBackdrop');
+    backdrop.classList.add('hidden');
+    backdrop.replaceChildren();
+}
+
+async function showBodyBackdrop(d) {
+    backdropId = d.id;
+    let ready = false;
+    try {
+        let frame;
+        if (d.image) {
+            frame = new Image();
+            frame.src = d.image;
+            await frame.decode();
+        } else {
+            frame = grabGameView();
+        }
+        if (!frame || backdropId !== d.id) return;
+        // An uninitialised game texture can return an opaque black frame.
+        // Leave the gameplay camera in place when there is no scene to hold.
+        const sample = document.createElement('canvas');
+        sample.width = sample.height = 8;
+        const ctx = sample.getContext('2d');
+        ctx.drawImage(frame, 0, 0, 8, 8);
+        const pixels = ctx.getImageData(0, 0, 8, 8).data;
+        if (!pixels.some((value, i) => i % 4 !== 3 && value > 2)) return;
+        const backdrop = $('captureBackdrop');
+        backdrop.replaceChildren(frame);
+        backdrop.classList.remove('hidden');
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        ready = backdropId === d.id;
+    } catch (err) {
+        console.warn('[bs_inventory] portrait backdrop unavailable', err);
+    } finally {
+        post('bodyBackdropReady', {id:d.id, ok:ready});
+    }
+}
 let bodyCaptureEpoch=0,bodyCaptureId=0;
 window.addEventListener('message', async (e) => {
     const d = e.data || {};
-    if(d.action==='close'){bodyCaptureEpoch++;return;}
-    if (d.action === 'captureCover') {
-        const c = $('captureCover');
-        c.classList.toggle('hidden', !d.on);
-        c.querySelector('span').textContent = d.soft ? t('inv.updating_gear', { fallback: 'UPDATING GEAR...' }) : t('inv.preparing', { fallback: 'PREPARING SURVIVOR...' });
-        clearTimeout(coverTimer);
-        if (d.on) coverTimer = setTimeout(() => c.classList.add('hidden'), 5000);   // never stuck
+    if (d.action === 'close') {
+        backdropId = 0;
+        clearBodyBackdrop();
+        bodyCaptureEpoch++;
+        return;
+    }
+    if (d.action === 'bodyBackdrop') {
+        await showBodyBackdrop(d);
+    } else if (d.action === 'bodyBackdropClear') {
+        if (backdropId === d.id) {
+            backdropId = 0;
+            clearBodyBackdrop();
+        }
     } else if (d.action === 'bodyReset') {
         bodyCaptureEpoch++;
         Body.shots=null;showAngle(0,true);
@@ -1972,6 +2032,10 @@ function showTip(entry, e) {
         entry.capacity ? `<div class="tip__row"><span>${t('tip.fill')}</span><b>${slotCountLabel(entry)}</b></div>` : '',
         (!entry.capacity && entry.durability != null) ? `<div class="tip__row"><span>${t('tip.durability')}</span><b>${Math.round(entry.durability)}</b></div>` : '',
         entry.battery != null ? `<div class="tip__row"><span>${t('tip.battery')}</span><b>${Math.round(entry.battery)}% <small>(${esc(entry.batteryCap || 'small')})</small></b></div>` : '',
+        entry.gun?.calibre ? `<div class="tip__row"><span>${t('tip.calibre')}</span><b>${esc(entry.gun.calibre)}</b></div>` : '',
+        entry.gun?.condition != null ? `<div class="tip__row"><span>${t('tip.action')}</span><b>${Math.round(entry.gun.condition)}%</b></div>` : '',
+        entry.gun?.fitted ? `<div class="tip__row"><span>${t('tip.fitted')}</span><b>${entry.gun.fitted}</b></div>` : '',
+        entry.serial ? `<div class="tip__row"><span>${t('tip.serial')}</span><b><small>${esc(entry.serial)}</small></b></div>` : '',
     ].join('');
     const itemDesc = entry.item ? t('item.' + entry.item + '.desc', { fallback: '' }) : '';
     const desc = (entry.item === 'fishing_rod' ? t('inv.rod_reusable',{fallback:'Reusable. One bait per cast.'}) : '') || itemDesc || entry.description || t('blurb.' + entry.category, { fallback: CAT_BLURB[entry.category] || '' });
@@ -2074,6 +2138,48 @@ if (searchEl) {
 const sortEl = $('invSort');
 if (sortEl) sortEl.addEventListener('change', () => { renderGrid($('playerGrid'), S.player, 'player'); renderList(); });
 
+// STACK / TIDY. The server plans, checks and saves; the page only asks and waits for the one update it pushes.
+(function organiseButtons() {
+    const buttons = [...document.querySelectorAll('.orgbtn[data-org]')];
+    if (!buttons.length) return;
+    let inFlight = false;
+    const enabled = { stack: true, tidy: true };
+    const lock = (on) => buttons.forEach((b) => { b.disabled = on; });
+    function note(btn, text) {
+        if (!text) return;
+        btn.classList.add('is-done');
+        btn.setAttribute('data-why', text);
+        setTimeout(() => { btn.classList.remove('is-done'); btn.removeAttribute('data-why'); }, 1400);
+    }
+    function paint() {
+        buttons.forEach((b) => {
+            b.hidden = companionView || !enabled[b.dataset.org];
+            b.disabled = inFlight;
+        });
+    }
+    window.addEventListener('message', (e) => {
+        const d = e.data || {};
+        if (d.action !== 'open') return;
+        if (d.organise) { enabled.stack = d.organise.stack !== false; enabled.tidy = d.organise.tidy !== false; }
+        paint();
+    });
+    buttons.forEach((btn) => btn.addEventListener('click', async () => {
+        // A carried item is a move in progress; let it land first.
+        if (inFlight || carry || document.body.classList.contains('is-carrying')) return;
+        const kind = btn.dataset.org;
+        inFlight = true; lock(true); btn.classList.add('is-busy');
+        let r = null;
+        try { r = await post(kind); } finally {
+            inFlight = false; lock(false); btn.classList.remove('is-busy');
+        }
+        if (!r || r.ok === false) { flashBar(btn, (r && r.error) || t('inv.org_failed', { fallback: 'Could not do that right now.' })); return; }
+        if (r.changed > 0) note(btn, kind === 'stack'
+            ? t('inv.org_done_stack', { fallback: 'Stacks merged' })
+            : t('inv.org_done_tidy', { fallback: 'Grid tidied' }));
+        else note(btn, r.note);
+    }));
+})();
+
 // sorted view: a list over the same slots, nothing moves on the server
 function renderList() {
     const list = $('playerList'), grid = $('playerGrid');
@@ -2150,7 +2256,7 @@ async function refreshVicinity(){
         const host=$('vicinityItems');host.replaceChildren();
         const items=result?.ok?result.items||[]:[];
         $('vicinityBoard').hidden = !items.length;
-        $('vicinityStatus').textContent=result?.ok?(items.length?'Click to collect or drag into Carried.':'No loose items nearby.'):'Unable to check nearby items.';
+        $('vicinityStatus').textContent=result?.ok?(items.length?t('vic.help'):t('vic.empty')):t('vic.error');
         for(const item of items){
             const button=document.createElement('button');button.className='vicinity-item';
             const icon=document.createElement('span');icon.className='slot__icon';icon.innerHTML=BSIcons.get(item.item,item.category);
@@ -2168,7 +2274,7 @@ async function refreshVicinity(){
                 if(Date.now()-lastDragEnd<250)return;
                 button.disabled=true;
                 const reply=await takeVicinity(item);
-                if(version===vicinityVersion&&!reply?.ok)$('vicinityStatus').textContent=reply?.error||'Item unavailable.';
+                if(version===vicinityVersion&&!reply?.ok)$('vicinityStatus').textContent=reply?.error||t('vic.unavailable');
                 button.disabled=false;
             });
             host.appendChild(button);

@@ -174,6 +174,9 @@ function CineCam.Leave()
     return true
 end
 
+-- bs_inventory hides the hotbar while the cinematic camera is on.
+exports('IsActive', function() return CineCam.active == true end)
+
 function CineCam.Toggle()
     if CineCam.active then CineCam.Leave() else CineCam.Enter() end
     return CineCam.active

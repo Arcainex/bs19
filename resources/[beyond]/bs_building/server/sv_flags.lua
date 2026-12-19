@@ -8,6 +8,21 @@ local P = Building.Pieces
 
 local function refundPct() return math.max(0, math.min(100, tonumber(S.flagRemoveRefundPct) or 50)) / 100 end
 
+-- Which removal modes the owner left switched on. Decay wins when both are off, so a flag can always go.
+local function modesOn()
+    local decay, now = S.flagRemoveDecay ~= false, S.flagRemoveNow == true
+    if not decay and not now then decay = true end
+    return decay, now
+end
+
+-- The mode that is actually used: what was asked for when it is allowed, otherwise the least destructive one.
+local function resolveMode(mode)
+    local decay, now = modesOn()
+    if mode == 'all' and now then return 'all' end
+    if decay then return 'decay' end
+    return 'all'
+end
+
 local function cid(r) return 'build:' .. r.id end
 
 local function registerBox(r)
@@ -74,9 +89,9 @@ end
 -- Called by bs_faction_bases after the flag row is marked removed.
 exports('FlagRemoved', function(flag, mode, src)
     if type(flag) ~= 'table' or not flag.factionId or not tonumber(flag.x) then return { ok = false } end
-    mode = mode == 'all' and 'all' or 'decay'
+    mode = resolveMode(mode)
     local list = piecesOf(flag)
-    if #list == 0 then return { ok = true, n = 0 } end
+    if #list == 0 then return { ok = true, n = 0, mode = mode } end
     local box = salvageCrate(flag, flag.factionId)
     if not box then return { ok = false } end
     local now = os.time()
@@ -97,11 +112,13 @@ exports('FlagRemoved', function(flag, mode, src)
         Building.PowerDirty()
     end
     Store.log(src, 'flag_remove', ('%s flag #%s of %s: %s, %d pieces, salvage #%d'):format(tostring(flag.kind), tostring(flag.id), flag.factionId, mode, #list, box.id), flag)
-    return { ok = true, n = #list, box = box.id }
+    return { ok = true, n = #list, box = box.id, mode = mode }
 end)
 
 exports('FlagRemoveSettings', function()
-    return { pct = math.floor(refundPct() * 100), hours = math.max(1, tonumber(S.abandonDecayHours) or 24) }
+    local decay, now = modesOn()
+    return { pct = math.floor(refundPct() * 100), hours = math.max(1, tonumber(S.abandonDecayHours) or 24),
+             modes = { decay = decay, all = now } }
 end)
 
 -- How many pieces a flag removal would touch (the leader sees this before choosing)

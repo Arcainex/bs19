@@ -47,7 +47,33 @@ local function stepLabel(src, s)
     return s.type
 end
 
+-- A trial whose move step names a move that is off or not implemented can never be finished, so it is closed
+-- instead of handed out. Checked at start and again whenever F1 changes a bs_parkour value.
+local Blocked = {}   -- [chainId] = move kind that closes it
+local function validateChains()
+    local was = Blocked
+    Blocked = {}
+    for id, c in pairs(Parkour.Chains or {}) do
+        for i, s in ipairs(c.steps or {}) do
+            if s.type == 'move' and ParkourMoveAvailable(s.kind) ~= true and not Blocked[id] then
+                Blocked[id] = tostring(s.kind)
+                if was[id] ~= Blocked[id] then
+                    print(('^3[bs_parkour]^7 trial %s is closed: step %d needs move "%s", which is %s'):format(
+                        id, i, tostring(s.kind), ParkourMoveAvailable(s.kind) == nil and 'not a known move' or 'switched off or not implemented'))
+                end
+            end
+        end
+    end
+    for id in pairs(was) do
+        if not Blocked[id] then print(('^2[bs_parkour]^7 trial %s is open again'):format(id)) end
+    end
+end
+validateChains()
+AddEventHandler('bs_config:changed:bs_parkour', validateChains)
+PKS.TrialBlocked = function(id) return Blocked[id] end
+
 local function lockReason(src, doc, c, id)
+    if Blocked[id] then return Lp(src, 'pk.trial_unavailable') end
     if c.needsPerk and not PKS.HasPerk(src, c.needsPerk) then
         return Lp(src, c.tier == 'advanced' and 'pk.need_advanced' or 'pk.need_basics')
     end

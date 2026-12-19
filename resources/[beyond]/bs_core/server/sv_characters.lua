@@ -66,6 +66,7 @@ function Ch.List(userId)
         -- Only the bits the select screen needs; the rest of metadata stays private.
         row.outfit     = meta.outfit
         row.lastWeapon = meta.lastWeapon
+        row.pose       = type(meta.pose) == 'string' and meta.pose or nil   -- survivor-screen pose (bs_multichar)
         row.metadata   = nil
         local class = Config.GetClass(row.class)
         row.classLabel = class and class.label or row.class

@@ -311,6 +311,22 @@ AddEventHandler('playerDropped', function()
     targetDebug[source] = nil
 end)
 
+-- /targetwhy - one-shot report of every target path and its line-of-sight verdict (cl_target.lua).
+-- For the "I can search that through the wall" reports: run it standing where it happens and the
+-- F8 console names the path that offered the target and why its sight check let it through.
+RegisterCommand('targetwhy', function(src)
+    if src == 0 then
+        print('^3[BeyondSurvival]^7 /targetwhy reads the player\'s camera and needs a player.')
+        return
+    end
+
+    if not IsPlayerAceAllowed(src, 'bs.admin') and not IsPlayerAceAllowed(src, 'bs.superadmin') then
+        return
+    end
+
+    TriggerClientEvent('bs_interactions:debug:why', src)
+end, false)
+
 RegisterNetEvent('bs:containers:cancel',function(key)
     local src=source
     if inFlight[key]==src then inFlight[key]=nil;tickets[key]=nil;checkedAt[key]=nil end

@@ -20,12 +20,24 @@ Skills.Settings = {
     maxXpPerGrant = 400,
 }
 
+-- Perks with needsMoves only exist while bs_parkour can perform every listed move (switched on in Parkour.Moves
+-- and implemented in v3). true: such a perk is left out of the Skills tab and cannot be bought, and a character
+-- who owns it gets its points back once and keeps it as inactive; when the move comes back the perk comes back
+-- too, taking those points again if they are still unspent. false: every perk shows and works as before.
+
+Skills.HideUnavailablePerks = true
+
 Skills.Trees = {
     combat = {
         label = 'Combat', icon = 'combat', maxLevel = 20,
         blurb = 'What you learn by surviving fights instead of avoiding them.',
         xpPerLevel = function(level) return 80 * (level + 1) end,
         perks = {
+            field_armourer = {
+                label = 'Field armourer', requires = 4, cost = 1, order = 5,
+                description = 'Clear a weapon jam 30% faster.',
+                effect = { flag = 'field_armourer' },
+            },
             steady_hands = {
                 label = 'Steady hands', requires = 3, cost = 1, order = 1,
                 description = '+8% firearm damage. Fear stops costing you rounds.',
@@ -178,6 +190,8 @@ Skills.ActionSkill.fish_catch = 'fishing'
 
 -- Parkour (bs_parkour). The first two perks are taught by trainers only (trainer = tier), the rest are bought with points.
 -- Branches: agility, endurance, escape.
+-- needsMoves: the perk only exists while bs_parkour can perform every listed move (see Skills.HideUnavailablePerks).
+-- Otherwise it, and any perk that comes after it (needsPerk), is left out of the Skills tab and refunded.
 Skills.Trees.parkour = {
     label = 'Parkour', icon = 'parkour', maxLevel = 20,
     blurb = 'Over the fence, up the wall, gone before they turn around.',
@@ -186,24 +200,25 @@ Skills.Trees.parkour = {
         pk_basics = { label = 'Parkour basics', requires = 0, cost = 0, order = 1, trainer = 'basic',
             description = 'Taught by safezone trainers. Vaults, high climbs, sprint slides and landing rolls.', effect = { flag = 'pk_basics' } },
         pk_advanced = { label = 'Advanced parkour', requires = 5, cost = 0, order = 2, trainer = 'advanced', needsPerk = 'pk_basics',
-            description = 'Taught by hidden trainers. Wall runs, wall jumps, ledge hangs and shimmying.', effect = { flag = 'pk_advanced' } },
+            description = 'Taught by hidden trainers. Wall jumps and the advanced trial.', effect = { flag = 'pk_advanced' } },
         -- agility
         pk_high_reach = { label = 'High reach', requires = 3, cost = 1, order = 10, branch = 'agility', needsPerk = 'pk_basics',
             description = 'Agility. Climb and grab ledges 60 cm higher.', effect = { flag = 'pk_high_reach' } },
         pk_long_slide = { label = 'Long slide', requires = 4, cost = 1, order = 11, branch = 'agility', needsPerk = 'pk_basics',
             description = 'Agility. Sprint slides last 35% longer.', effect = { flag = 'pk_long_slide' } },
-        pk_wall_runner = { label = 'Wall runner', requires = 7, cost = 1, order = 12, branch = 'agility', needsPerk = 'pk_advanced',
+        pk_wall_runner = { label = 'Wall runner', requires = 7, cost = 1, order = 12, branch = 'agility', needsPerk = 'pk_advanced', needsMoves = { 'wallrun' },
             description = 'Agility. Wall runs last 40% longer.', effect = { flag = 'pk_wall_runner' } },
-        pk_double_wall = { label = 'Double wall', requires = 10, cost = 2, order = 13, branch = 'agility', needsPerk = 'pk_wall_runner',
+        pk_double_wall = { label = 'Double wall', requires = 10, cost = 2, order = 13, branch = 'agility', needsPerk = 'pk_wall_runner', needsMoves = { 'wallrun' },
             description = 'Agility. A second wall run before you touch the ground.', effect = { flag = 'pk_double_wall' } },
-        pk_cat_balance = { label = 'Cat balance', requires = 13, cost = 1, order = 14, branch = 'agility', needsPerk = 'pk_advanced',
+        pk_cat_balance = { label = 'Cat balance', requires = 13, cost = 1, order = 14, branch = 'agility', needsPerk = 'pk_advanced', needsMoves = { 'ledge', 'shimmy' },
             description = 'Agility. Shimmy along ledges twice as fast.', effect = { flag = 'pk_cat_balance' } },
-        pk_spring_heels = { label = 'Spring heels', requires = 16, cost = 2, order = 15, branch = 'agility', needsPerk = 'pk_double_wall',
+        -- Wall jumps only: follows Advanced parkour (which teaches the wall jump), not Double wall.
+        pk_spring_heels = { label = 'Spring heels', requires = 16, cost = 2, order = 15, branch = 'agility', needsPerk = 'pk_advanced', needsMoves = { 'walljump' },
             description = 'Agility. Wall jumps go 25% further and higher.', effect = { flag = 'pk_spring_heels' } },
         -- endurance
         pk_steady_breath = { label = 'Steady breath', requires = 2, cost = 1, order = 20, branch = 'endurance', needsPerk = 'pk_basics',
             description = 'Endurance. Big moves cost 15% less stamina.', effect = { flag = 'pk_steady_breath' } },
-        pk_iron_grip = { label = 'Iron grip', requires = 5, cost = 1, order = 21, branch = 'endurance', needsPerk = 'pk_advanced',
+        pk_iron_grip = { label = 'Iron grip', requires = 5, cost = 1, order = 21, branch = 'endurance', needsPerk = 'pk_advanced', needsMoves = { 'ledge' },
             description = 'Endurance. Hanging on a ledge drains 40% less stamina.', effect = { flag = 'pk_iron_grip' } },
         pk_soft_landing = { label = 'Soft landing', requires = 6, cost = 1, order = 22, branch = 'endurance', needsPerk = 'pk_basics',
             description = 'Endurance. Falls hurt 15% less, on top of your parkour level.', effect = { flag = 'pk_soft_landing' } },
@@ -233,54 +248,3 @@ Skills.Trees.parkour = {
     },
 }
 
--- Fighting (bs_fighting). Style perks are taught by fight trainers (trainer = tier); the rest are bought with points
--- and only work while that style is active.
-Skills.Trees.fighting = {
-    label = 'Fighting', icon = 'fighting', maxLevel = 20,
-    blurb = 'Fists, boots and whatever is in reach. Learn a style, then make it yours.',
-    xpPerLevel = function(level) return 80 * (level + 1) end,
-    perks = {
-        fs_brawler = { label = 'Brawler', requires = 0, cost = 0, order = 1, trainer = 'basic',
-            description = 'Taught by safezone fight trainers. Slow, heavy hands: haymakers, dropkicks and knockdowns.', effect = { flag = 'fs_brawler' } },
-        fs_boxer = { label = 'Boxer', requires = 0, cost = 0, order = 2, trainer = 'basic',
-            description = 'Taught by safezone fight trainers. Fast four-punch chains, wide parries and counter punches.', effect = { flag = 'fs_boxer' } },
-        fs_soldier = { label = 'Soldier CQC', requires = 4, cost = 0, order = 3, trainer = 'advanced',
-            description = 'Taught by a hidden trainer. Takedowns from behind, low kicks, disarming parries, better with a knife.', effect = { flag = 'fs_soldier' } },
-        fs_grappler = { label = 'Grappler', requires = 6, cost = 0, order = 4, trainer = 'advanced',
-            description = 'Taught by a hidden trainer. Shoves, throws into walls and crowds, chokes on players.', effect = { flag = 'fs_grappler' } },
-        fight_footwork = { label = 'Footwork', requires = 2, cost = 1, order = 10,
-            description = 'Dodge roll without the Survival perk, and every dodge opens a counter.', effect = { flag = 'fight_footwork' } },
-        fight_stomp = { label = 'Boot', requires = 4, cost = 1, order = 11,
-            description = 'You can stomp downed targets from a little further away.', effect = { flag = 'fight_stomp' } },
-        fight_iron_guard = { label = 'Iron guard', requires = 5, cost = 1, order = 12,
-            description = 'Blocking a hit costs half the stamina.', effect = { flag = 'fight_iron_guard' } },
-        fight_grab_breaker = { label = 'Grab breaker', requires = 8, cost = 1, order = 13,
-            description = 'Walker escape window +50%, and the counter-shove lands a hit.', effect = { flag = 'fight_grab_breaker' } },
-        fight_second_wind = { label = 'Second wind', requires = 14, cost = 2, order = 14,
-            description = 'Knockdowns and stomps give back 6 stamina.', effect = { flag = 'fight_second_wind' } },
-        brw_heavy_hands = { label = 'Heavy hands', requires = 3, cost = 1, order = 20, needsPerk = 'fs_brawler',
-            description = 'Brawler. Heavies charge 35% faster.', effect = { flag = 'brw_heavy_hands' } },
-        brw_bulldozer = { label = 'Bulldozer', requires = 9, cost = 2, order = 21, needsPerk = 'brw_heavy_hands',
-            description = 'Brawler. Haymaker and dropkick hit everything in front of you.', effect = { flag = 'brw_bulldozer' } },
-        brw_thick_skin = { label = 'Thick skin', requires = 13, cost = 2, order = 22, needsPerk = 'brw_bulldozer',
-            description = 'Brawler. Your guard lets only 10% through.', effect = { flag = 'brw_thick_skin' } },
-        box_quick_hands = { label = 'Quick hands', requires = 3, cost = 1, order = 23, needsPerk = 'fs_boxer',
-            description = 'Boxer. Light punches are 15% faster.', effect = { flag = 'box_quick_hands' } },
-        box_counter = { label = 'Counter puncher', requires = 9, cost = 2, order = 24, needsPerk = 'box_quick_hands',
-            description = 'Boxer. Counters hit 50% harder and the window is longer.', effect = { flag = 'box_counter' } },
-        box_slip = { label = 'Slip', requires = 13, cost = 2, order = 25, needsPerk = 'box_counter',
-            description = 'Boxer. A parry gives back 8 stamina.', effect = { flag = 'box_slip' } },
-        sol_silent = { label = 'Silent hands', requires = 6, cost = 1, order = 26, needsPerk = 'fs_soldier',
-            description = 'Soldier CQC. Takedowns recover twice as fast.', effect = { flag = 'sol_silent' } },
-        sol_knife = { label = 'Knife work', requires = 9, cost = 2, order = 27, needsPerk = 'sol_silent',
-            description = 'Soldier CQC. Knife lights hit walkers twice.', effect = { flag = 'sol_knife' } },
-        sol_breaker = { label = 'Leg breaker', requires = 13, cost = 2, order = 28, needsPerk = 'sol_knife',
-            description = 'Soldier CQC. One low kick cripples a walker.', effect = { flag = 'sol_breaker' } },
-        grp_throw = { label = 'Heave', requires = 7, cost = 1, order = 29, needsPerk = 'fs_grappler',
-            description = 'Grappler. Throws go 50% further.', effect = { flag = 'grp_throw' } },
-        grp_choke = { label = 'Sleeper', requires = 10, cost = 2, order = 30, needsPerk = 'grp_throw',
-            description = 'Grappler. Chokes on players last two ticks longer.', effect = { flag = 'grp_choke' } },
-        grp_escape = { label = 'Slippery', requires = 12, cost = 2, order = 31, needsPerk = 'grp_choke',
-            description = 'Grappler. Walker escape window +30%.', effect = { flag = 'grp_escape' } },
-    },
-}

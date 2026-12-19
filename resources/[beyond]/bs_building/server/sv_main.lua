@@ -2,6 +2,7 @@
 
 local S = Building.Settings
 local P = Building.Pieces
+local PM = Building.PlaceMath
 
 local function err(src, key, vars) return { ok = false, error = Lp(src, key, vars) } end
 local function notify(src, kind, key, vars)
@@ -158,13 +159,17 @@ local function isOwner(src, r)
     local c = charOf(src)
     return c ~= nil and r.owner ~= nil and r.owner == c
 end
+-- Pieces inside a claimed building are shared with the squad or faction that owns it (sv_homes).
+local function homeShare(src, r, perm) return Building.HomeShares ~= nil and Building.HomeShares(src, r, perm) == true end
 local function member(src, r)
     if isOwner(src, r) then return true end
+    if homeShare(src, r) then return true end
     return r.fac ~= nil and factionOf(src) == r.fac
 end
 -- Owner always; faction members need the rank permission.
 local function crew(src, r, perm)
     if isOwner(src, r) then return true end
+    if homeShare(src, r, perm) then return true end
     return r.fac ~= nil and factionOf(src) == r.fac and can(src, perm)
 end
 local function manager(src, r)
@@ -231,7 +236,11 @@ function Building.CanRaid(src, r)
     if fac and fac == r.fac then return false, 'build.err.own_base' end
     local claim = Building.ClaimAt(r)
     if claim and claim.kind == 'safezone' then return false, 'build.err.safezone_base' end
+    local home = Building.HomeOfPiece and Building.HomeOfPiece(r) or nil
+    if home and Building.HomeMember(src, home) then return false, 'build.err.own_base' end
     if not Building.RaidOpen() then return false, 'build.err.raid_closed' end
+    -- a faction home is an outpost: it needs a declared raid
+    if home and home.type == 'faction' and not Building.RaidDeclared(fac, tonumber(home.owner) or home.owner) then return false, 'build.err.no_raid' end
     if claim and not Building.RaidDeclared(fac, claim.factionId) then return false, 'build.err.no_raid' end
     return true
 end
@@ -299,16 +308,31 @@ local function itemLabel(src, item)
 end
 Building.ItemLabel = itemLabel
 
--- "Plywood wall" for a wall at wood tier; falls back to the plain piece name
+-- "Plywood wall" for a wall at wood tier; falls back to the plain piece name, then to the name in the
+-- piece definition, then to the id with the underscores taken out. Names and blurbs belong in the locale
+-- files: a piece with no key there shows a readable name instead of the raw key.
 local function pieceLabel(src, id, tier)
     if tier then
         local k = ('piece.%s.%s'):format(id, tier)
         local s = Lp(src, k)
         if s ~= k then return s end
     end
-    return Lp(src, 'piece.' .. id)
+    local key = 'piece.' .. id
+    local s = Lp(src, key)
+    if s ~= key then return s end
+    local d = P[id]
+    if d and type(d.label) == 'string' and d.label ~= '' then return d.label end
+    return (id:gsub('^bs_k_', ''):gsub('_', ' '))
 end
 Building.PieceLabel = pieceLabel
+
+-- The one-line description under a piece name. Empty when the locale files have nothing to say.
+local function pieceBlurb(src, id)
+    local key = 'piece.' .. id .. '.d'
+    local s = Lp(src, key)
+    return s ~= key and s or ''
+end
+Building.PieceBlurb = pieceBlurb
 
 -- Storage boxes and crafting stations of your faction within storageRadius
 local function storages(src)
@@ -322,7 +346,7 @@ local function storages(src)
     for _, r in ipairs(Store.near(at.x, at.y, at.z, tonumber(S.storageRadius) or 10.0)) do
         local d = P[r.piece]
         -- vending stock is for sale, never building material
-        if r.built and d and not d.vending and ((me ~= nil and r.owner == me) or (facOk and r.fac == fac)) then
+        if r.built and d and not d.vending and ((me ~= nil and r.owner == me) or (facOk and r.fac == fac) or homeShare(src, r, 'storage')) then
             if d.storage then
                 local cid = 'build:' .. r.id
                 exports.bs_inventory:RegisterContainer(cid, { width = d.storage.w, height = d.storage.h, maxWeight = d.storage.weight, label = Lp(src, 'piece.' .. r.piece) })
@@ -422,7 +446,11 @@ local function canPlaceHere(src, pieceId, at, opts)
         end
         return nil
     end
-    if claimMode() then
+    if d.home then return (Building.HomeCanClaim and Building.HomeCanClaim(src, d, at)) or (not Building.HomeCanClaim and 'build.err.unknown') or nil end
+    -- a claimed building gives its owners build rights whatever the build mode
+    local home, ownHome = nil, false
+    if Building.HomeRights then home, ownHome = Building.HomeRights(src, at) end
+    if claimMode() and not ownHome then
         if not fac then return 'build.err.no_faction' end
         if not can(src, 'build') then return 'build.err.no_perm' end
     end
@@ -432,10 +460,12 @@ local function canPlaceHere(src, pieceId, at, opts)
     local zoneErr = Building.ZoneError(at)
     if zoneErr then return zoneErr end
     local claim = Building.ClaimAt(at)
-    if claimMode() then
+    if home and not ownHome then return 'build.err.home_other' end
+    if ownHome and not d.noCap and Building.HomePieces(home) >= Building.HomePieceCap() then return 'build.err.home_cap' end
+    if claimMode() and not ownHome then
         if not claim or claim.factionId ~= fac then return 'build.err.territory' end
         if Store.countFaction(fac) >= S.pieceCap then return 'build.err.cap' end
-    elseif claim and claim.factionId ~= fac then
+    elseif not claimMode() and claim and claim.factionId ~= fac then
         return 'build.err.other_claim'
     end
     -- Safezone flags are a safe haven, not a stash: no storage boxes, no stations (they all hold output)
@@ -448,12 +478,18 @@ local function canPlaceHere(src, pieceId, at, opts)
         for _, r in pairs(Store.pieces) do if r.owner == me and r.piece == pieceId then n = n + 1 end end
         if n >= d.limit then return 'build.err.limit' end
     end
-    -- Same kind on the same spot. Doors share the spot of their door frame.
-    for _, o in ipairs(Store.near(at.x, at.y, at.z, 0.35)) do
+    -- Same kind on the same spot (placeSameSpot, the client uses the same rule). Doors share the spot of their door frame.
+    local spot = tonumber(S.placeSameSpot) or 0.35
+    local framed = false
+    for _, o in ipairs(Store.near(at.x, at.y, at.z, math.max(spot, 0.6) + 0.2)) do
         local od = P[o.piece]
         local pair = (d.snap == 'door' and od and od.snap == 'doorway') or (od and od.snap == 'door' and d.snap == 'doorway')
-        if not pair and (o.piece == pieceId or (od and d.snap and od.snap == d.snap)) then return 'build.err.occupied' end
+        if d.snap == 'door' and od and od.snap == 'doorway' and PM.SameSpot(o, at, 0.6) then framed = true end
+        if not pair and PM.SameSpot(o, at, spot) and (o.piece == pieceId or (od and d.snap and od.snap == d.snap)) then return 'build.err.occupied' end
     end
+    -- A door goes into a door frame (the plywood frame or a wood kit wall with a doorway), not just near one:
+    -- the client only offers the frame's own spot, so anything else is refused here as well.
+    if d.snap == 'door' and S.needSupport ~= false and not framed then return 'build.err.attach' end
     if not supportOk(pieceId, at) then return d.snap == 'door' and 'build.err.attach' or 'build.err.support' end
     if opts and opts.cost and directBuild(d) and not freeBuild(src) then
         local list = costList(src, d, true, storages(src), Building.BaseTier(d))
@@ -462,6 +498,7 @@ local function canPlaceHere(src, pieceId, at, opts)
     return nil
 end
 Building.InSafeZone = inSafeZone
+Building.Sanctioned = sanctioned
 
 BSB.RegisterCallback('build:catalogue', function(src)
     local fac = factionOf(src)
@@ -476,6 +513,7 @@ BSB.RegisterCallback('build:catalogue', function(src)
     for id, d in pairs(P) do
         local hide = (vanilla and d.flag == 'safezone') or (d.flag and not fac) or (d.vending and not S.vendingEnabled)
             or (d.node and not S.wiresEnabled)
+            or (d.home and not (Building.HomeListed and Building.HomeListed(src, d, fac)))
         if not d.hidden and not hide then
             local tier = Building.BaseTier(d)
             local costs = costList(src, d, true, srcs, tier)
@@ -485,10 +523,11 @@ BSB.RegisterCallback('build:catalogue', function(src)
             local tiers = {}
             for _, t in ipairs(Building.TierList(d)) do tiers[#tiers + 1] = { id = t, label = Lp(src, 'tier.' .. t), name = pieceLabel(src, id, t), hp = d.tiers[t].health } end
             local sp = Building.Spec(d, tier)
-            list[#list + 1] = { id = id, cat = d.cat, label = pieceLabel(src, id, tier), blurb = Lp(src, 'piece.' .. id .. '.d'),
+            list[#list + 1] = { id = id, cat = d.cat, label = pieceLabel(src, id, tier), blurb = pieceBlurb(src, id),
                                 costs = costs, canBuild = blocked == nil, blocked = blocked, afford = afford, size = d.size,
                                 tier = tier, tierLabel = tier and Lp(src, 'tier.' .. tier) or nil, tiers = tiers,
-                                construction = directBuild(d) and 'direct' or 'blueprint', hp = sp and sp.health or d.health, snap = d.snap ~= nil }
+                                construction = directBuild(d) and 'direct' or 'blueprint', hp = sp and sp.health or d.health, snap = d.snap ~= nil,
+                                icon = PM.PieceIcon(id, d) }
         end
     end
     table.sort(list, function(a, b) return a.label < b.label end)
@@ -511,12 +550,26 @@ end)
 BSB.RegisterCallback('build:costs', function(src, pieceId)
     local d = P[pieceId]
     if not d then return { ok = false } end
-    return { ok = true, costs = costList(src, d, true, storages(src), Building.BaseTier(d)), free = freeBuild(src), instant = directBuild(d) }
+    return { ok = true, costs = costList(src, d, true, storages(src), Building.BaseTier(d)), free = freeBuild(src), instant = directBuild(d),
+             pool = S.pullFromStorage and (tonumber(S.storageRadius) or 10.0) or nil }
 end)
 
 BSB.RegisterCallback('build:check', function(src, pieceId, at)
     if type(at) ~= 'table' then return { ok = false } end
-    local e, list = canPlaceHere(src, pieceId, { x = tonumber(at.x) or 0, y = tonumber(at.y) or 0, z = tonumber(at.z) or 0 }, { cost = true })
+    local e, list = canPlaceHere(src, pieceId, { x = tonumber(at.x) or 0, y = tonumber(at.y) or 0, z = tonumber(at.z) or 0,
+                                                 int = tonumber(at.int), door = at.door == true }, { cost = true })
+    -- What build:place refuses after the spot rules, so the preview says it before the click and not after.
+    local d = P[pieceId]
+    if not e and d and not d.home and not freeBuild(src) then
+        if d.flag then
+            local item = d.flag == 'safezone' and S.safezoneFlagItem or S.flagItem
+            if count(src, item) < 1 then
+                e, list = 'build.err.materials', { { item = item, need = 1, have = 0, label = itemLabel(src, item) } }
+            end
+        elseif count(src, S.hammerItem) < 1 then
+            e = 'build.err.hammer'
+        end
+    end
     local msg = e and Lp(src, e) or nil
     if list then msg = missingError(src, list).error end
     return { ok = e == nil, error = msg, code = e }
@@ -538,6 +591,7 @@ local function insertBuilt(src, pieceId, pos, h, fac, charId, how)
     local r = { id = id, piece = pieceId, fac = fac, owner = charId, x = pos.x, y = pos.y, z = pos.z, h = h,
                 health = hp, built = true, dep = dep, data = data, placedAt = os.time() }
     Store.add(r)
+    if Building.HomeTag then Building.HomeTag(src, r) end
     if src and GetResourceState('bs_skills') == 'started' then
         local ok, has = pcall(function() return exports.bs_skills:HasPerk(src, 'fortifier') end)
         if ok and has then r.data.fort = true; Store.save(r, true) end
@@ -556,6 +610,7 @@ BSB.RegisterCallback('build:place', function(src, pieceId, at)
     local pos = { x = tonumber(at.x), y = tonumber(at.y), z = tonumber(at.z) }
     if not pos.x or not pos.y or not pos.z then return { ok = false } end
     local h = (tonumber(at.h) or 0.0) % 360.0
+    pos.int, pos.door = tonumber(at.int), at.door == true
     local me = pedPos(src)
     if not me or Store.dist(me, pos) > S.placeDistance + 3.0 then
         Store.flag(src, 'far', ('place %s %.1fm away'):format(pieceId, me and Store.dist(me, pos) or -1))
@@ -565,6 +620,10 @@ BSB.RegisterCallback('build:place', function(src, pieceId, at)
     if e then return err(src, e) end
     local d = P[pieceId]
     local free = freeBuild(src)
+    if d.home then
+        if not Building.HomePlace then return err(src, 'build.err.unknown') end
+        return Building.HomePlace(src, pieceId, pos, h, free)
+    end
     if count(src, S.hammerItem) < 1 and not d.flag and not free then return err(src, 'build.err.hammer') end
 
     if d.flag then
@@ -574,7 +633,8 @@ BSB.RegisterCallback('build:place', function(src, pieceId, at)
         end
         local ok, res = pcall(function()
             return exports.bs_faction_bases:PlaceFlagAt(src, pos.x, pos.y, pos.z, h, S.flagRadius, d.flag,
-                { maxOutposts = S.maxOutposts, free = free and count(src, item) < 1 })
+                { maxOutposts = S.maxOutposts - (Building.FactionHomes and Building.FactionHomes(factionOf(src)) or 0),
+                  free = free and count(src, item) < 1 })
         end)
         if not ok or type(res) ~= 'table' then return err(src, 'build.err.failed') end
         if res.ok then
@@ -615,6 +675,7 @@ BSB.RegisterCallback('build:place', function(src, pieceId, at)
     local r = { id = id, piece = pieceId, fac = fac, owner = p and p.charId, x = pos.x, y = pos.y, z = pos.z, h = h,
                 health = hp0, built = false, dep = {}, data = data, placedAt = os.time() }
     Store.add(r)
+    if Building.HomeTag then Building.HomeTag(src, r) end
     Store.push(r)
     Store.log(src, 'place', ('%s #%d'):format(pieceId, id), pos)
     return { ok = true, id = id }
@@ -1126,6 +1187,7 @@ CreateThread(function()
                         -- No flag of its own faction over it (picked up or lost) = decays now, slowly.
                         local claim = Building.ClaimAt(r, allFlags)
                         local unclaimed = claimMode() and (not claim or claim.factionId ~= r.fac)
+                            and not (Building.HomeOfPiece and Building.HomeOfPiece(r))
                         local idle = unclaimed or now - Store.bases[r.fac] > S.decayDays * 86400
                         if r.decaying ~= idle then r.decaying = idle; Store.push(r) end
                         if idle and decayTick then
@@ -1233,7 +1295,7 @@ exports('RaidAllowed', function(attacker, target) return Building.RaidOpen() and
 exports('PieceCosts', function()
     local out = {}
     for id, d in pairs(P) do
-        if not d.hidden then out[#out + 1] = { id = id, cat = d.cat, label = L('piece.' .. id), cost = costOf(d, Building.BaseTier(d)) } end
+        if not d.hidden then out[#out + 1] = { id = id, cat = d.cat, label = pieceLabel(nil, id), cost = costOf(d, Building.BaseTier(d)) } end
     end
     table.sort(out, function(a, b) return a.label < b.label end)
     return out

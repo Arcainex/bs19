@@ -74,6 +74,30 @@ function HudEffectivePalette()
     return id, d and d.vars or nil
 end
 
+-- Gauges registered through the bs_core stats API join the bars after the built-in ones.
+local statBars = 0
+
+local function statGauges()
+    if UI.Settings.statGauges == false then return {} end
+    local ok, list = pcall(function() return exports.bs_core:GetStatGauges() end)
+    return ok and type(list) == 'table' and list or {}
+end
+
+local function barsWithStats()
+    local bars = {}
+    for i, bar in ipairs(UI.Bars) do bars[i] = bar end
+    local list = statGauges()
+    statBars = #list
+    for _, g in ipairs(list) do
+        bars[#bars + 1] = {
+            key = g.key, label = g.label, color = g.color, icon = g.icon, show = true,
+            critical = g.critical and math.floor(g.critical) or nil,
+            inverted = g.inverted or nil, hideAtZero = g.hideAtZero or nil,
+        }
+    end
+    return bars
+end
+
 local function pushSettings()
     -- Filter is applied here because every settings change (settings pane, spawn hook, cinematic camera picker)
     if FilterApply then
@@ -91,7 +115,7 @@ local function pushSettings()
         settings = shown,
         paletteVars = palVars or false,
         theme    = UI.Theme,
-        bars     = UI.Bars,
+        bars     = barsWithStats(),
         minimal  = UI.MinimalBars,
         xp       = UI.XPBar,
     })
@@ -330,7 +354,7 @@ local function collect()
     local health = math.max(0, GetEntityHealth(ped) - 100)
     local healthRange = math.max(1, maxHealth - 100)
 
-    return {
+    local d = {
         health    = math.floor(health / healthRange * 100),
         -- Real engine values for the readout (e.g. 200/200 for a Survivor), so the HUD agrees with the origin's HP stat.
         healthNow = math.max(0, GetEntityHealth(ped)),
@@ -357,6 +381,12 @@ local function collect()
         inVehicle = IsPedInAnyVehicle(ped, false),
         speed     = math.floor(GetEntitySpeed(ped) * 3.6),
     }
+
+    if statBars > 0 then
+        for _, g in ipairs(statGauges()) do d[g.key] = math.floor(g.percent) end
+    end
+
+    return d
 end
 
 -- Loops
@@ -365,6 +395,7 @@ local lastHud, lastHudAt = nil, 0
 
 local replacementHuds = {
     'munlay_hud', 'dt_hud', 'cx-hud', 'ryn-hud',
+    'test_munlay_hud', 'test_dt_hud', 'test_cx-hud', 'test_ryn-hud',
     'esx_hud', 'qb-hud', 'qbx_hud', 'ps-hud', 'lj-hud',
 }
 
@@ -452,6 +483,11 @@ AddEventHandler('bs:hook:player:loaded', function(data)
 end)
 
 AddEventHandler('bs:vip:changed', function()
+    if settings then pushSettings() end
+end)
+
+-- A stat gauge was registered, or the player got in or out of a vehicle that has some.
+AddEventHandler('bs:stats:gauges', function()
     if settings then pushSettings() end
 end)
 

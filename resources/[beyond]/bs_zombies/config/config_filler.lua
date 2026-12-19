@@ -34,9 +34,16 @@ Zombies.Filler = {
     spawnMin        = 55.0,   -- also never under Zombies.Settings.spawnDistanceMin
     spawnMax        = 165.0,
     cleanupDistance = 180.0,
+    -- A filler walker past cleanupDistance that is on screen within this range is held (up to holdSeenMs) and
+    -- faded instead of deleted on the spot. Set it to seenRange to go back to the old, shorter hold.
+    cleanupSeenRange = 250.0,
     roadSnap        = 35.0,   -- a spot must be this close to a road node (streets only)
     spawnPerPass    = 2,
     passMs          = 450,
+    -- Longest a candidate spot waits for its collision to stream in before the ground probes can be trusted.
+    -- A spot whose collision never arrives is rejected and another is tried: without this the probes answer
+    -- "no ground", the roof test passes by default and filler can be placed on a rooftop. 0 rejects at once.
+    collisionWaitMs = 250,
     groupSize       = { 1, 4 },   -- small knots along the pavement read as a crowd
 
     -- Senses (filler only checks the local player)
@@ -53,8 +60,19 @@ Zombies.Filler = {
     gapMs         = 120,    -- spacing between promotion requests (hits skip the queue)
     ackTimeoutMs  = 4000,
     swapTimeoutMs = 3000,   -- longest the filler waits for its networked twin before it is removed anyway
+    holdSeenMs    = 15000,  -- a filler with nothing to replace it keeps walking this long while in view
+    seenRange     = 60.0,   -- past this distance it counts as unseen and may fade at once
     fadeMs        = 300,
     refusedFadeMs = 1500,
+    maxHits       = 3,      -- most hits kept on one filler walker for replay on its networked twin
+    -- A refused promotion may be asked again this many times (the server is usually only full for a moment).
+    -- 0 restores the old behaviour: one request per filler walker, ever.
+    promoteRetries = 1,
+    refusedRetryMs = 8000,  -- quiet period after a refusal before it asks again on its own (a hit asks at once)
+    -- Hits taken while a promotion is refused are kept and replayed on the walker that finally arrives, but
+    -- only while they are this fresh, so nothing dies of damage it took a long time ago.
+    hitMaxAgeMs    = 20000,
+    refusedSeenRange = 40.0,  -- a refused walker this close and on screen keeps walking instead of fading
     serverNearCap = 46,     -- networked walkers within 120 m of the promoter before promotions are refused
     capHeadroom   = 12,     -- promotions may run this far over the networked cap (far walkers are shed)
     deathExclusionRadius = 4.0,    -- no promotion and no filler kept this close to a walker that just died

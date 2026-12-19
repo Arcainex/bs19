@@ -8,7 +8,7 @@
 
 <main id="inspector" hidden>
   <div class="wb-veil"></div>
-  <div id="orbitArea" aria-label="Weapon preview"><svg id="gizmo" aria-label="Transform handles"></svg><div id="dropHint" hidden>Release to stick it here</div></div>
+  <div id="orbitArea" aria-label="Weapon preview"><svg id="gizmo" aria-label="Transform handles"></svg></div>
 
   <header class="wb-top">
     <div class="wb-id"><span class="k-kicker">ARSENAL // CUSTOMIZE WEAPON</span><h1 id="weapon" class="k-title k-fit"></h1><span id="serial" class="k-mono"></span></div>
@@ -21,7 +21,7 @@
   </header>
 
   <aside class="wb-left k-panel">
-    <nav id="tabs" class="wb-tabs"><button data-tool="appearance" class="active">Finish</button><button data-tool="equipment">Pieces</button><button data-tool="stickers">Stickers</button></nav>
+    <nav id="tabs" class="wb-tabs"><button data-tool="appearance" class="active">Finish</button><button data-tool="equipment">Pieces</button></nav>
     <div class="wb-body">
       <section data-pane="appearance">
         <h2 class="wb-h">Finish</h2>
@@ -55,13 +55,6 @@
         <p id="cosmeticAvailability" class="wb-hint"></p>
         <div id="equipmentLibrary" class="wb-grid"></div>
       </section>
-      <section data-pane="stickers" hidden>
-        <h2 class="wb-h">Sticker collection</h2>
-        <p id="stickerAvailability" class="wb-hint"></p>
-        <input id="stickerSearch" class="wb-search" type="search" placeholder="Search designs or factions" spellcheck="false">
-        <div id="stickerCategory" class="wb-chips"><button data-cat="" class="active">All</button><button data-cat="Marks">Marks</button><button data-cat="Warnings">Warnings</button><button data-cat="Paint">Paint</button><button data-cat="Factions">Factions</button></div>
-        <div id="stickerLibrary" class="wb-grid is-stickers"></div>
-      </section>
     </div>
   </aside>
 
@@ -78,14 +71,6 @@
         <label class="wb-check"><input id="snap" type="checkbox">Snap to steps</label>
         <p class="wb-hint is-small">Drag a coloured handle on the weapon. Hold Shift for fine moves.</p>
       </div>
-      <div id="stickerSurfaceRow" hidden>
-        <div id="stickerWheel" class="cw is-small"></div>
-        <label class="wb-field">Opacity<input id="stickerOpacity" type="range" min="10" max="100" step="5" value="100"></label>
-        <div class="wb-row"><button id="stickerOriginal" class="wb-btn is-small">Original colours</button><button id="stickerFace" class="wb-btn is-small">Face surface</button></div>
-        <label class="wb-field">Surface<select id="stickerSurface"></select></label>
-        <div id="stickerQuickTools" class="wb-row"></div>
-        <p class="wb-hint is-small">Drag on the weapon to slide it. Arrows nudge, Shift-wheel sizes, Alt-wheel turns.</p>
-      </div>
       <details class="wb-precise"><summary>Precise values</summary><div id="numeric"></div></details>
     </section>
     <p id="status" role="status"></p>
@@ -93,7 +78,7 @@
 
   <footer class="wb-keys"><label class="wb-bd">Backdrop<select id="backdropSel" aria-label="Workbench backdrop"></select></label><span><kbd>RMB</kbd>Orbit</span><span><kbd>Wheel</kbd>Zoom</span><button id="resetCamera">Reset view</button><span><kbd>Ctrl Z</kbd>Undo</span><span><kbd>Ctrl X</kbd>Redo</span><span><kbd>Esc</kbd>Close</span></footer>
 
-  <div id="confirmClose" role="dialog" aria-modal="true" hidden><div class="k-panel wb-dialog"><span class="k-kicker">UNSAVED DRAFT</span><h2 class="k-title">Discard changes?</h2><p>Your draft finish, pieces and stickers will be thrown away. Nothing leaves your bag.</p><div class="wb-row"><button id="keepEditing" class="wb-btn">Keep editing</button><button id="discard" class="wb-btn is-danger">Discard &amp; close</button></div></div></div>
+  <div id="confirmClose" role="dialog" aria-modal="true" hidden><div class="k-panel wb-dialog"><span class="k-kicker">UNSAVED DRAFT</span><h2 class="k-title">Discard changes?</h2><p>Your draft finish and pieces will be thrown away. Nothing leaves your bag.</p><div class="wb-row"><button id="keepEditing" class="wb-btn">Keep editing</button><button id="discard" class="wb-btn is-danger">Discard &amp; close</button></div></div></div>
 </main>
 
 <section id="attachments" hidden aria-label="Weapon attachments">
@@ -115,10 +100,8 @@
   <footer id="atKeys" class="at-keys"><span><kbd>LMB</kbd>Drag or click a part</span><span><kbd>RMB</kbd>Orbit</span><span><kbd>Wheel</kbd>Zoom</span><button id="atReset">Reset view</button><span><kbd>O</kbd><kbd>Esc</kbd>Close</span></footer>
 </section>
 
-<script src="nui://bs_ui/html/js/icons.js?v=20261031custom"></script>
-<script src="https://cfx-nui-bs_ui/html/shared/emblem.js"></script>
+<script src="nui://bs_ui/html/js/icons.js?v=20261122kit"></script>
 <script src="game-frame.js"></script>
-<script src="sticker-art.js"></script>
 <script src="fit-title.js?v=20261105"></script>
 <script src="part-icons.js?v=20261105"></script>
 <script src="paint-render.js?v=20261105"></script>

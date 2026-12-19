@@ -32,9 +32,24 @@ local function validate(value)
     end
     return true
 end
-local raw=LoadResourceFile(GetCurrentResourceName(),'data/loot_rules.json')
-if raw then local ok,v=pcall(json.decode,raw);if ok then local good=validate(v);if good then rules=v end end end
+-- Two rule sets, deliberately kept apart.
+-- `base` is the authored set: the config file, or data/loot_rules.json once that has loaded.
+-- `rules` is `base` with the live F1 ground overrides laid over it.
+-- They used to be one table, which cost us twice: the stored file now arrives late (see the
+-- loader further down) and an F1 apply can land before or after it, and an override that is
+-- reset to default used to stay in `rules` for the rest of the session because the overlay only
+-- ever wrote keys and never put the authored value back.
+local base=copy(rules)
 local function publish() TriggerClientEvent('bs:scavenge:rules',-1,rules) end
+local function withLiveOverrides(from)
+    local candidate=copy(from)
+    if type(candidate.ground)~='table' then candidate.ground={} end
+    for _,key in ipairs({'enabled','coverage','density','maxVisible','streamDistance','respawn','points','zones'})do
+        local value=BSConfigGet('Scavenge.ground.'..key,nil)
+        if value~=nil then candidate.ground[key]=copy(value)end
+    end
+    return candidate
+end
 function Containers.ResolveLoot(def,key,model)
     local tableId=rules.categories[rules.modelRules[tostring(model or '')]]
     local x,y,z=key:match('^(%-?[%d%.]+):(%-?[%d%.]+):(%-?[%d%.]+)$');x,y,z=tonumber(x),tonumber(y),tonumber(z)
@@ -50,6 +65,86 @@ end
 local depleted,busy,groundTickets,lastPoll={},{},{},{}
 local saved=LoadResourceFile(GetCurrentResourceName(),'data/ground_depleted.json')
 if saved then local ok,v=pcall(json.decode,saved);if ok and type(v)=='table' then for id,until_ in pairs(v) do if type(id)=='string' and validNumber(until_,os.time(),os.time()+86400) then depleted[id]=until_ end end end end
+
+-- Stored rules: loaded once bs_economy can answer, never at script load.
+--
+-- Why prop rules did not stick (release row 141). validate() asks bs_economy whether each
+-- category's loot table exists, through exports.bs_economy:GetLootTable. server.cfg ensures
+-- bs_interactions (line 87) before bs_economy (line 92), so when this file was read that export
+-- did not exist yet: every tableExists() pcall failed, validate() returned 'Unknown category loot
+-- table', and the whole saved file was dropped - without a word in the console. The admin's prop
+-- rules were written to data/loot_rules.json and held in memory, so the editor kept showing them
+-- and a save said "saved"; the next server start fell back to Scavenge.modelRules, which is {}.
+-- Hence "saved, then gone".
+---@type string|nil   -- cleared once read, so the loader can only run once
+local stored=LoadResourceFile(GetCurrentResourceName(),'data/loot_rules.json')
+local function economyReady()
+    if GetResourceState('bs_economy')~='started' then return false end
+    local ok,value=pcall(function()return exports.bs_economy:LootCatalogue()end)
+    return ok and type(value)=='table'
+end
+local function adopt(value,why)
+    base=value
+    local candidate=withLiveOverrides(base)
+    local ok,reason=validate(candidate)
+    if not ok then
+        print(('^1[bs_interactions]^7 %s plus the live F1 ground settings is invalid (%s); keeping what was already loaded.'):format(why,tostring(reason)))
+        return false
+    end
+    rules=candidate;GroundStock.Clear();groundTickets={};publish()
+    return true
+end
+local function loadStored()
+    local raw=stored;stored=nil
+    if not raw then return end
+    local ok,value=pcall(json.decode,raw)
+    if not ok or type(value)~='table' then
+        print('^1[bs_interactions]^7 data/loot_rules.json is not readable JSON; keeping the config defaults. The file is left untouched.')
+        return
+    end
+    local good,why=validate(value)
+    if not good then
+        print(('^1[bs_interactions]^7 data/loot_rules.json rejected (%s); keeping the config defaults. The file is left untouched - fix the loot table names and restart.'):format(tostring(why)))
+        return
+    end
+    if adopt(value,'data/loot_rules.json') then
+        local n=0;for _ in pairs(rules.modelRules or {}) do n=n+1 end
+        print(('^2[bs_interactions]^7 loot rules loaded from data/loot_rules.json (%d prop rule(s), %d furniture zone(s)).'):format(n,#(rules.locations or {})))
+    end
+end
+-- validate() cannot run before bs_economy is up, so everything that needs it waits here: the
+-- stored file, and any F1 ground overlay that arrived while we were still waiting.
+local overlayWanted=false
+local function applyOverlay()
+    local candidate=withLiveOverrides(base)
+    local ok,why=validate(candidate)
+    if ok then rules=candidate;GroundStock.Clear();groundTickets={};publish()
+    else print('[bs_interactions] Ignoring invalid live loot rules: '..tostring(why))end
+end
+CreateThread(function()
+    local start,warned=GetGameTimer(),false
+    while true do
+        if economyReady() then
+            if stored then loadStored() end
+            if overlayWanted then overlayWanted=false;applyOverlay() end
+            return
+        end
+        local waited=GetGameTimer()-start
+        if waited>600000 then
+            if stored then
+                print('^1[bs_interactions]^7 bs_economy never answered; data/loot_rules.json was not loaded. The file is left untouched.')
+                stored=nil
+            end
+            return
+        end
+        if not warned and waited>60000 then
+            warned=true
+            print('^3[bs_interactions]^7 still waiting for bs_economy before loading the loot rules.')
+        end
+        Wait(500)
+    end
+end)
+
 local function points()
     local out={}
     for _,p in ipairs(rules.ground.points) do if p.enabled~=false then out[#out+1]=p end end
@@ -150,20 +245,28 @@ exports('ConfigExt',function(src,action,payload)
     if not admin(src) then return {ok=false,error='Not allowed'} end
     if action=='get' then return {ok=true,rules=rules,tables=exports.bs_economy:LootCatalogue()} end
     if action=='save' then
+        if not economyReady() then return {ok=false,error='Loot tables are not loaded yet; try again in a moment'} end
         local ok,why=validate(payload);if not ok then return {ok=false,error=why} end
-        if not SaveResourceFile(GetCurrentResourceName(),'data/loot_rules.json',json.encode(payload),-1) then return {ok=false,error='Unable to save loot rules'} end
-        rules=copy(payload);GroundStock.Clear();groundTickets={};publish();return {ok=true,rules=rules}
+        -- A rule set the editor cannot read back is a rule set that reverts. Write the file only
+        -- after json.encode has round-tripped and the result still validates: an empty map comes
+        -- back from json.encode as [], and a [] where the loader wants a map used to be the
+        -- second half of row 141 (see html/ext_loot.js).
+        local encoded=json.encode(payload)
+        local readable,decoded=pcall(json.decode,encoded)
+        if not readable or type(decoded)~='table' then return {ok=false,error='Could not encode these loot rules'} end
+        local round,badRound=validate(decoded)
+        if not round then return {ok=false,error='These loot rules would not survive a restart: '..tostring(badRound) } end
+        if not SaveResourceFile(GetCurrentResourceName(),'data/loot_rules.json',encoded,-1) then return {ok=false,error='Unable to save loot rules'} end
+        if not adopt(copy(payload),'the saved loot rules') then return {ok=false,error='Saved, but the live F1 ground settings reject them'} end
+        return {ok=true,rules=rules}
     end
     return {ok=false,error='Unknown action'}
 end)
 
+-- F1 applied new ground settings. Overlay them on `base`, not on the current `rules`: overlaying
+-- on `rules` meant a value reset back to its default was simply not written, so the old override
+-- stayed live until the next restart.
 AddEventHandler('bs_config:changed:'..GetCurrentResourceName(),function()
-    local candidate=copy(rules)
-    for _,key in ipairs({'enabled','coverage','density','maxVisible','streamDistance','respawn','points','zones'})do
-        local value=BSConfigGet('Scavenge.ground.'..key,nil)
-        if value~=nil then candidate.ground[key]=copy(value)end
-    end
-    local ok,why=validate(candidate)
-    if ok then rules=candidate;GroundStock.Clear();groundTickets={};publish()
-    else print('[bs_interactions] Ignoring invalid live loot rules: '..tostring(why))end
+    if not economyReady() then overlayWanted=true;return end
+    applyOverlay()
 end)

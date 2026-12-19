@@ -42,6 +42,41 @@ Inventory.PickupVisuals = {
     showAmount = true,
 }
 
+-- Carried panel buttons: STACK merges partial stacks, TIDY repacks the grid. The server does both.
+Inventory.Organise = {
+    stackButton = true,
+    tidyButton  = true,
+    cooldownMs  = 1500,     -- per player, shared by both buttons
+    allowRotate = true,     -- tidy may turn an item when that is the only way it fits
+    -- Tidy order. Keys: 'category', 'name', 'size' (largest first), 'amount' (largest first), 'weight' (heaviest first).
+    sortOrder = { 'category', 'name', 'size' },
+    -- Category rank for the 'category' key. Unlisted categories go after these, alphabetically.
+    categoryOrder = {
+        'weapon', 'attachment', 'ammo', 'medical', 'food', 'drink', 'drug', 'booster', 'gadget',
+        'tool', 'gear', 'clothing', 'construction', 'vehicle', 'material', 'currency', 'trophy', 'junk',
+    },
+}
+
+-- Carter's Inventory (design by Carter): a second layout of the same bag, same grid and rules. Players switch it in the
+-- bag footer or Settings; the choice is kept per player. enabled = false hides it and everyone gets the legacy layout.
+Inventory.Carter = {
+    enabled     = true,
+    defaultView = 'legacy',   -- 'legacy' or 'carter': what a player gets before choosing
+    showLocation = true,      -- zone name in the header
+    -- Portrait camera for this layout only (the legacy framing lives in client/cl_pedcam.lua and is not changed by this).
+    -- side 0 puts the survivor in the middle of the screen; a positive value moves them to the right.
+    camera = {
+        distance     = 3.75,
+        cameraHeight = 0.20,
+        aimHeight    = 0.00,
+        side         = 0.12,
+        fov          = 42.0,
+    },
+    -- Item pictures for this layout: item name -> .webp file in html/images/carter/ (e.g. carbine = 'carbine.webp').
+    -- Items not listed, or a picture that fails to load, use the normal icon set.
+    itemArt = {},
+}
+
 Inventory.Containers = {
     small_stash  = { label = 'Stash',   width = 8,  height = 5,  maxWeight = 120.0 },
     vehicle_boot = { label = 'Trunk',   width = 10, height = 6,  maxWeight = 200.0 },

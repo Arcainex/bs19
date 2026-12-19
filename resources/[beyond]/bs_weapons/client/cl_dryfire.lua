@@ -38,6 +38,13 @@ local lastArmed = nil
 -- Set when we put a weapon back, so an engine that keeps taking it does not cause a fight every frame
 local restores, restoreWindow = 0, 0
 
+-- A character switch, death or wipe took the guns away: forget the weapon, or the empty-gun restore below
+-- would hand the previous character's weapon to the next one.
+local function forgetArmed() lastArmed = nil; restores = 0 end
+AddEventHandler('bs:weapons:forgetAll', forgetArmed)
+AddEventHandler('bs:hook:player:unloaded', forgetArmed)
+AddEventHandler('bs:weapons:forget', function(hash) if lastArmed == hash then forgetArmed() end end)
+
 CreateThread(function()
     while true do
         Wait(0)

@@ -307,14 +307,14 @@ local function permsSet(src,...)
  local s=state(src); if not s or not s.id or s.rank~='owner' then return {ok=false,error=Lp(src, 'fac.only_the_faction_leader_may_edit_per')} end
  local a=args({'rank','perm','bool'},...); local rank=tostring(a.rank or ''); local perm=tostring(a.perm or ''); local val=a.bool; if val==nil then val=a.value end
  if rank=='owner' or not rankValid(s.id,rank) or not PermSet[perm] then return {ok=false,error=Lp(src, 'fac.that_permission_cannot_be_changed')} end
- rankRow(s.id,rank).perms[perm]=(val==true or val==1 or val=='true'); saveRank(s.id,rank)
+ rankRow(s.id,rank).perms[perm]=(val==true or val==1 or val=='true'); saveRank(s.id)
  return permsGet(src)
 end
 local function setCap(src,...)
  local s=state(src); if not s or not s.id or s.rank~='owner' then return {ok=false,error=Lp(src, 'fac.only_the_faction_leader_may_set_caps')} end
  local a=args({'rank','amount'},...); local rank=tostring(a.rank or ''); local amount=math.floor(tonumber(a.amount) or -1)
  if not rankValid(s.id,rank) or amount<0 or amount>1000000000 then return {ok=false,error=Lp(src, 'fac.enter_a_valid_cap_0_unlimited')} end
- rankRow(s.id,rank).cap=amount; saveRank(s.id,rank)
+ rankRow(s.id,rank).cap=amount; saveRank(s.id)
  return {ok=true,rank=rank,amount=amount}
 end
 BSB.RegisterCallback('factions:bank:info',bankInfo)

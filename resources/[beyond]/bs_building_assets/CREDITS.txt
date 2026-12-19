@@ -1,0 +1,10 @@
+Building Kit models: Kenney (https://kenney.nl/assets/building-kit)
+License: CC0 1.0 Universal (https://creativecommons.org/publicdomain/zero/1.0/)
+
+FiveM model conversion and building catalogue contribution: sibaaa2k17-boop
+Source contribution: https://github.com/Arcainex/bs19/pull/6
+The additional bs_k_stairs_az_straight_wide_t1 model came from the same
+contribution. It is not part of the selected building catalogue.
+
+BS19 uses a selected set of these models in the building menu. The original
+building scripts remain part of the framework.

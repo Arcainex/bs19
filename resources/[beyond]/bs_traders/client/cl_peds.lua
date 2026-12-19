@@ -114,6 +114,26 @@ local function registerWithInteractions(npcId, npc, ped)
     end)
 end
 
+-- Feet onto the surface under the authored spot once its collision is in, then frozen (bs_core cl_ground.lua).
+-- Runs in its own thread so the spawn queue is never held up; a ped that could not be seated yet is retried by the cull loop.
+local function SettleOnGround(npcId, npc)
+    local rec = spawned[npcId]
+    if not rec or rec.settling or rec.seated or Traders.Settings.groundSettle == false then return end
+    rec.settling = true
+    CreateThread(function()
+        local ok, done = pcall(function()
+            -- coords are the standing root height (captured from a player), so the feet are 1 m under them
+            return exports.bs_core:SettlePedOnGround(rec.entity, npc.coords.x, npc.coords.y, npc.coords.z - 1.0)
+        end)
+        rec.settling = false
+        rec.seated = ok and done == true
+        if not rec.seated then
+            rec.retryAt = GetGameTimer() + (tonumber(Traders.Settings.groundRetryMs) or 4000)
+            if not ok then print(('^1[bs_traders]^7 ground settle for %s failed: %s'):format(tostring(npcId), tostring(done))) end
+        end
+    end)
+end
+
 local function spawnOne(npcId, npc)
     if spawned[npcId] then return end
 
@@ -154,19 +174,18 @@ local function spawnOne(npcId, npc)
 
     -- Set bsProtected first: the sweep in bs_world/client/cl_population.lua deletes every non-player ped that has
     local pedState = Entity(ped).state
-    if pedState then pedState:set('bsProtected', true, false) end
+    if pedState then
+        pedState:set('bsProtected', true, false)
+        pedState:set('bsCampNpc', ('%s (%s)'):format(tostring(npc.label or npcId), tostring(npcId)), false) -- /npcground
+    end
 
-    -- Safety flags are applied before the ground snap.
+    -- Safety flags first.
     SetEntityInvincible(ped, true)
     SetBlockingOfNonTemporaryEvents(ped, true)
     SetPedCanRagdoll(ped, false)
     SetPedDiesWhenInjured(ped, false)
     SetPedCanBeTargetted(ped, false)     -- not a combat target for anything
     SetEntityAsMissionEntity(ped, true, true)
-
-    -- Ground-snap is guarded: not every runtime exposes this native as a global
-    local groundSnap = rawget(_G, 'PlaceEntityOnGroundProperly')
-    if type(groundSnap) == 'function' then pcall(groundSnap, ped) end
 
     -- Scenarios are off by default (Traders.Settings.useScenarios, see config_traders.lua).
     if Traders.Settings.useScenarios and npc.scenario then
@@ -178,6 +197,7 @@ local function spawnOne(npcId, npc)
 
     SetModelAsNoLongerNeeded(model)
     spawned[npcId] = { entity = ped }
+    SettleOnGround(npcId, npc)
 
     -- Data, not closures. `event` is a client event handled below; `filters.maxDistance` mirrors the despawn radius so the prompt cannot linger if the settings drift apart.
     -- noOutline = true skips SetEntityDrawOutline for traders (alive, frozen, invincible, untargetable); the 'Trade with X' option is unaffected.
@@ -281,8 +301,12 @@ CreateThread(function()
             end
 
             -- An id present in `spawned` but no longer in npcList at all (deleted, not merely disabled) has to be culled here too.
-            for npcId in pairs(spawned) do
-                if not npcList[npcId] then despawnOne(npcId, 'no longer in npcList') end
+            local now = GetGameTimer()
+            for npcId, rec in pairs(spawned) do
+                if not npcList[npcId] then despawnOne(npcId, 'no longer in npcList')
+                elseif not rec.seated and not rec.settling and (rec.retryAt or 0) <= now then
+                    SettleOnGround(npcId, npcList[npcId])   -- collision was not in yet last time
+                end
             end
         end
     end

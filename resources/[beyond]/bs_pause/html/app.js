@@ -36,6 +36,7 @@
       { k: 'carHudSide', type: 'seg', opts: [['auto', 'o.auto'], ['L', 'o.left'], ['R', 'o.right']] },
       RANGE('carHudScale', 0.6, 2.4, 0.05),
       RANGE('carHudOpacity', 10, 100, 5),
+      { k: 'worldGrade', type: 'seg', opts: ON_OFF },
     ] },
     { g: 'st.g_audio', items: [
       RANGE('zombieVoiceVolume', 0, 1, 0.05),
@@ -51,26 +52,16 @@
       { k: 'safeZoneMarkers', type: 'seg', opts: SHOW_HIDE },
       { k: 'damageNumbers', type: 'seg', opts: SHOW_HIDE },
       { k: 'buildMenu', type: 'seg', opts: [['wheel', 'o.wheel'], ['bar', 'o.bar'], ['catalogue', 'o.catalogue']] },
+      { k: 'lookPrompts', type: 'seg', opts: ON_OFF },
     ] },
     { g: 'st.g_camera', items: [
-      { k: 'fpsEnabled', type: 'seg', opts: ON_OFF },
-      RANGE('fpsFov',55,100,1), RANGE('fpsBob',0,100,5), RANGE('fpsAimZoom',100,150,5),
-      { k: 'fpsCrosshair', type: 'seg', opts: [['off','o.off'],['dot','o.fpsDot'],['cross','o.fpsCross'],['t','o.fpsT']] },
-      RANGE('fpsSide',-8,8,1), RANGE('fpsForward',-8,8,1), RANGE('fpsHeight',-6,6,1),
-
       { k: 'camSmooth', type: 'seg', opts: ON_OFF },
       RANGE('camSmoothAmount', 0, 100, 5),
       { k: 'camSmoothAim', type: 'seg', opts: [['reduced', 'o.reduced'], ['off', 'o.off']] },
       { k: 'camSway', type: 'seg', opts: ON_OFF },
       { k: 'camFov', type: 'seg', opts: ON_OFF },
       { k: 'camChase', type: 'seg', opts: ON_OFF },
-      { k: 'bcEnabled', type: 'seg', opts: ON_OFF },
-      RANGE('bcFov', 70, 120, 1), RANGE('bcMotion', 0, 100, 5), RANGE('bcShake', 0, 100, 5),
-      RANGE('bcGrade', 0, 100, 5), RANGE('bcFilm', 0, 100, 5),
-      { k: 'bcChroma', type: 'seg', opts: ON_OFF },
-      { k: 'bcStamp', type: 'seg', opts: SHOW_HIDE },
-      { k: 'bcRealisticAim', type: 'seg', opts: ON_OFF },
-      { k: 'bcVehicle', type: 'seg', opts: ON_OFF },
+      { k: 'takedownCam', type: 'seg', opts: [['punch', 'zcam.punch'], ['killcam', 'zcam.killcam'], ['off', 'o.off']] },
     ] },
     { g: 'st.g_chat', items: [
       { k: 'chatMode', type: 'seg', opts: [['fade', 'o.fade'], ['always', 'o.always'], ['hidden', 'o.hidden']] },
@@ -108,9 +99,9 @@
   function nav() {
     const base = BASE.filter((b) => b.id !== 'devlog' || S.info.devlog);
     const ext = S.tabs.map((x) => `<button data-tab="${esc(x.id)}"><span class="ic">${iconHtml(x.icon)}</span>${esc(x.label)}${x.badge ? `<span class="badge">${esc(x.badge)}</span>` : ''}</button>`).join('');
-    $('nav').innerHTML = base.map((b) => `<button data-v="${b.id}" class="${S.view === b.id ? 'on' : ''}"><span class="ic">${b.icon}</span>${esc(t(b.label))}</button>`).join('')
+    $('nav').innerHTML = base.map((b) => `<button data-v="${b.id}"${b.id === 'resume' || b.id === 'map' ? '' : ' data-gp-tab'} class="${S.view === b.id ? 'on' : ''}"><span class="ic">${b.icon}</span>${esc(t(b.label))}</button>`).join('')
       + (ext ? '<hr>' + ext : '')
-      + `<hr><button data-v="gta"><span class="ic">&#9638;</span>${esc(t('p.gta'))}</button><button data-v="switch"><span class="ic">&#8644;</span>${esc(t('p.change_char'))}</button><button data-v="quit" class="quit"><span class="ic">&#10005;</span>${esc(t('p.quit'))}</button>`;
+      + `<hr><button data-v="gta"><span class="ic">&#9638;</span>${esc(t('p.gta'))}</button><button data-v="switch" class="${S.view === 'switch' ? 'on' : ''}"><span class="ic">&#8644;</span>${esc(t('p.change_char'))}</button><button data-v="quit" class="quit"><span class="ic">&#10005;</span>${esc(t('p.quit'))}</button>`;
     document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = t(el.dataset.t, el.textContent); });
   }
 
@@ -123,7 +114,8 @@
   function customPalette(){return {accent:S.settings.themeAccent||'#e08c46',hi:S.settings.themeAccent||'#e08c46',bg:S.settings.themeBackground||'#0a0a09',text:S.settings.themeText||'#f0ebdd',muted:S.settings.themeMuted||'#a8a293',blood:'#a63d32'};}
   function control(it) {
     const v = S.settings[it.k];
-    if (v === undefined && it.type !== 'lang') return null;
+    if (v === undefined && it.type !== 'lang' && it.type !== 'btn') return null;
+    if (it.type === 'btn') return `<div><button class="btn" data-fix="${esc(it.fix)}">${esc(optLabel(it.label))}</button></div>`;
     if (it.type === 'lang') {
       return `<div class="seg" data-set="language">${S.languages.map((l) => `<button data-val="${l}" class="${S.settings.language === l ? 'on' : ''}">${esc(S.native[l] || l)}</button>`).join('')}</div>`;
     }
@@ -214,10 +206,35 @@
     setTimeout(() => { if (!done && $('dlMsg')) $('dlMsg').textContent = t('p.devlog_fail'); }, 10000);
   }
 
+  // Character select: who you leave, where, what happens, and the server's answer before anything starts.
+  const fill = (s, vars) => Object.keys(vars).reduce((a, k) => a.split(`{${k}}`).join(String(vars[k])), String(s));
+  function viewSwitch() {
+    const w = S.sw;
+    const head = `<h1>${esc(t('p.change_char'))}</h1><div class="sub">${esc(t('p.sw_sub'))}</div>`;
+    if (!w) return head + `<div class="card"><div class="note">${esc(t('p.sw_checking'))}</div></div>`;
+    const where = [w.street, w.zone].filter(Boolean).join(', ');
+    const cd = Number(w.countdown) || 0;
+    return head + `<div class="card"><h3>${esc(t('p.sw_leaving'))}</h3>
+        <div class="sw-name">${esc(w.name || '-')}</div><div class="sw-where">${esc(where || t('p.sw_unknown'))}</div></div>
+      <div class="card"><h3>${esc(t('p.sw_what'))}</h3>
+        <p class="sw-p">${esc(t('p.sw_saved'))}</p>
+        ${cd > 0 ? `<p class="sw-p">${esc(fill(t('p.sw_still'), { s: cd }))}</p>` : ''}
+        ${w.staff ? `<p class="sw-p">${esc(t('p.sw_staff'))}</p>` : ''}
+        ${w.ok ? '' : `<div class="sw-warn">${esc(w.reason || t('p.sw_busy'))}</div>`}
+        <div class="sw-row"><button class="btn" data-sw="cancel">${esc(t('p.sw_cancel'))}</button>
+          ${w.ok ? '' : `<button class="btn" data-sw="retry">${esc(t('p.sw_retry'))}</button>`}
+          <button class="btn danger" data-sw="go"${w.ok ? '' : ' disabled'}>${esc(t('p.sw_confirm'))}</button></div></div>`;
+  }
+  function loadSwitch() {
+    S.sw = null; render();
+    post('switchInfo').then((r) => { if (S.view === 'switch') { S.sw = r || {}; render(); } });
+  }
+
   function render() {
     nav();
     const m = $('main');
-    if (S.view === 'settings') m.innerHTML = viewSettings();
+    if (S.view === 'switch') m.innerHTML = viewSwitch();
+    else if (S.view === 'settings') m.innerHTML = viewSettings();
     else if (S.view === 'gfx') m.innerHTML = viewGfx();
     else if (S.view === 'server') m.innerHTML = viewServer();
     else if (S.view === 'devlog') { m.innerHTML = viewDevlog(); loadDevlog(); }
@@ -236,12 +253,19 @@
   document.addEventListener('click', async (e) => {
     const v = e.target.closest('[data-v]'), tab = e.target.closest('[data-tab]');
     const segBtn = e.target.closest('[data-set] button'), pre = e.target.closest('[data-preset] button'), fix = e.target.closest('[data-fix]');
+    const sw = e.target.closest('[data-sw]');
+    if (sw) {
+      if (sw.disabled) return;
+      if (sw.dataset.sw === 'go') return post('switchChar');
+      if (sw.dataset.sw === 'retry') return loadSwitch();
+      S.view = 'resume'; return render();
+    }
     if (v) {
       const id = v.dataset.v;
       if (id === 'resume') return close();
       if (id === 'map') return post('map');
       if (id === 'gta') return post('gta');
-      if (id === 'switch') return confirmBox(t('p.change_char_confirm'), () => post('switchChar'));
+      if (id === 'switch') { S.view = 'switch'; return loadSwitch(); }
       if (id === 'quit') return confirmBox(t('p.quit_confirm'), () => post('quit'));
       S.view = id; return render();
     }
@@ -294,6 +318,7 @@
         info: d.info || {}, languages: d.languages || [], native: d.native || {}, choices: d.choices || null, q: '', server: null, view: 'resume' });
       $('confirm').classList.add('hidden');
       $('pause').classList.remove('hidden'); render();
+      if (window.BSGamepad) { if (d.gamepad) BSGamepad.enable({ isOpen: () => !$('pause').classList.contains('hidden') }); else BSGamepad.disable(); }
     } else if (d.action === 'close') {
       $('pause').classList.add('hidden'); $('main').innerHTML = '';
     } else if (d.action === 'serverInfo') {

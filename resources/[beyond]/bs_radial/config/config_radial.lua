@@ -33,6 +33,26 @@ Radial.Settings = {
 
 -- Icons: inline SVG paths, so there are no image files to stream. A slice names one of these; unknown names fall back to `dot`.
 Radial.Icons = {
+    inventory = 'M5 8h14l1 12H4L5 8zM9 8V6a3 3 0 0 1 6 0v2M8 12h8m-8 4h5',
+    craft = 'M4 20 16 8m-2-4 6 6M3 19l2 2m4-15 3-3 3 3-3 3-3-3z',
+    build = 'M3 20V9l9-6 9 6v11H3zM9 20v-7h6v7M3 10h18',
+    survivor = 'M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21v-2a8 8 0 0 1 16 0v2H4zM8 17h8',
+    skills = 'M5 20V9l7-5 7 5v11H5zM9 20v-6h6v6M9 10h6M12 4v6',
+    faction = 'M5 21V3m1 1h13l-3 5 3 5H6M5 17h14',
+    companion = 'M5 20v-4a7 7 0 0 1 14 0v4M9 20v-4a3 3 0 0 1 6 0v4M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+    wardrobe = 'M4 21V5l8-3 8 3v16H4zM12 2v19M7 8h2m6 0h2M8 17h1m6 0h1',
+    walkie = 'M7 7h10v14H7V7zM9 7V2m5 5V5h2v2M9 10h6v4H9v-4zm0 7h6',
+    dog_follow = 'M3 12h8m-3-3 3 3-3 3M14 8l2-2 2 2m-5 5 3-2 4 2v5H9v-3m2-6h.1',
+    dog_stay = 'M5 19v-5l3-3 3 3 3-3 3 3v5M5 19h12M9 7l2-3 2 3M3 10h3m12 0h3',
+    dog_recall = 'M3 12a9 9 0 1 1 4 7M3 17v-5h5M10 10h.1m4 0h.1m-6 5c2 2 6 2 8 0',
+    dog_revive = 'M3 12h4l2-4 3 8 2-4h7M12 21s-8-4-8-10a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 6-8 10-8 10z',
+    order_follow = 'M4 18l4-4 3 3 4-6 5 2M4 7h7m-3-3 3 3-3 3M16 4h4v4',
+    order_wait = 'M6 4v16m12-16v16M3 20h18',
+    order_guard = 'M12 2l8 3v6c0 5-3 8-8 11-5-3-8-6-8-11V5l8-3zM9 12l2 2 4-4',
+    order_hide = 'M3 12c3-4 6-6 9-6s6 2 9 6c-3 4-6 6-9 6s-6-2-9-6zM9 12a3 3 0 1 0 6 0 3 3 0 0 0-6 0zM4 20l16-16',
+    order_sit = 'M8 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM8 9v5h6l3 5M3 20h17M4 14h5',
+    order_regroup = 'M12 12a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 10V4h6m10 6V4h-6M4 14v6h6m10-6v6h-6',
+    order_target = 'M12 2v4m0 12v4M2 12h4m12 0h4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
     radio = 'M7 7h10v14H7V7zM9 7V2m5 5V5h2v2M9 10h6v4H9v-4zm0 7h1m2 0h1m2 0h1M9 19h1m2 0h1m2 0h1',
     star = 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3z',
     dot      = 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
@@ -44,7 +64,18 @@ Radial.Icons = {
     gloves   = 'M7 20V10a2 2 0 0 1 4 0V6a2 2 0 0 1 4 0v5m0-1a2 2 0 0 1 4 0v6a4 4 0 0 1-4 4H9',
     bag      = 'M6 8h12l-1 12H7L6 8zm3 0V6a3 3 0 0 1 6 0v2',
     vest     = 'M8 3l4 2 4-2 3 3v15H5V6l3-3zm4 2v16',
+    trousers = 'M7 3h10l1 18h-4l-2-11-2 11H6L7 3zM7 7h10',
     shoe     = 'M3 17h13l4-3-2-3h-6l-3-3H3v9z',
+    -- Clothing wheel only: distinct silhouettes remain legible in small slices.
+    clothes_hat = 'M3 17h18M5 17l1-4h12l1 4M7 13V9c0-3 2-5 5-5s5 2 5 5v4M8 10h8',
+    clothes_glasses = 'M2 10h3l1 6 2 2h3l2-2 1-4 1 4 2 2h3l2-2 1-6h3M11 12h2M7 10h4m4 0h4',
+    clothes_mask = 'M6 8l6-3 6 3v7l-6 5-6-5V8zM6 10 3 8m15 2 3-2M9 11h6M9 14h6m-4 3h2',
+    clothes_coat = 'M8 3 4 6 2 15l3 2 2-5-1 9h12l-1-9 2 5 3-2-2-9-4-3-4 3-4-3zM12 6v15m-3-9h2m2 3h2',
+    clothes_vest = 'M8 3 5 6v14h14V6l-3-3-4 3-4-3zM8 9h8v8H8V9zm4 0v8M7 18h10',
+    clothes_gloves = 'M5 12V5c0-2 2-2 2 0v5-7c0-2 2-2 2 0v7-8c0-2 2-2 2 0v8-6c0-2 2-2 2 0v8l2-2c2-1 3 1 2 3l-4 7H8l-3-8zM6 17h9',
+    clothes_trousers = 'M7 3h10l2 18h-5l-2-10-2 10H5L7 3zM7 8h10M8 11l-2 3m10-3 2 3',
+    clothes_boots = 'M5 3h7v10l3 3h5v5H3v-5l2-2V3zM5 8h7M4 18h16m-13-7h4',
+    clothes_pack = 'M7 7V5c0-2 2-3 5-3s5 1 5 3v2M6 8h12l2 4v9H4v-9l2-4zM8 8v13m8-13v13M8 12h8v5H8v-5zM4 11 2 9m18 2 2-2',
     watch    = 'M9 3h6v3M9 18v3h6v-3M12 8v4l2 2M6 12a6 6 0 1 0 12 0 6 6 0 0 0-12 0z',
 
     engine   = 'M4 9h3l2-2h6l2 2h3v6h-3l-2 2H9l-2-2H4V9z',
@@ -55,6 +86,8 @@ Radial.Icons = {
     fuel     = 'M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M4 12h10M17 8l3 3v7a2 2 0 0 1-4 0V6',
     wrench   = 'M15 3a5 5 0 0 0-4 8L3 19l2 2 8-8a5 5 0 0 0 6-6l-3 3-3-1-1-3 3-3z',
 
+    rack_slide = 'M12 5H3m3-3L3 5l3 3M5 11h15v4H5zM8 12v2m3-2v2M7 15l-2 6h4l3-6',
+    clean_kit  = 'M3 21l10-10m-2 0 2 2m-1-5 4 4m-2-6 4 4m-2-6 4 4m-2-6 4 4M12 18l5-4 5 4-5 4z',
     weapon   = 'M3 10h13l3 3h2v3h-6l-2-2H8l-2 3H3v-7z',
     scope    = 'M12 4v3m0 10v3M4 12h3m10 0h3M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
     silencer = 'M2 10h10v4H2v-4zm10 1h9v2h-9',
@@ -63,6 +96,8 @@ Radial.Icons = {
 
     hand     = 'M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-4.3-2.5L5 15.5a1.6 1.6 0 0 1 2.6-1.8L8 14',
     heart    = 'M12 20s-7-4.35-7-9a4 4 0 0 1 7-2.65A4 4 0 0 1 19 11c0 4.65-7 9-7 9z',
+    -- bs_k9: four toes over a pad.
+    paw      = 'M4.4 10a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zM8.4 6a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zM12.4 6a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zM16.4 10a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zM12 12.5c-2.8 0-5.5 3.2-5.5 5.6a2.3 2.3 0 0 0 3.2 2.1c1.5-.6 3.1-.6 4.6 0a2.3 2.3 0 0 0 3.2-2.1c0-2.4-2.7-5.6-5.5-5.6z',
     gear     = 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2',
     key      = 'M14 4a5 5 0 1 1-4.6 6.9L3 17.3V21h4v-2h2v-2h2l1.4-1.4A5 5 0 0 1 14 4zm1.5 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
     scrap    = 'M4 8h16l-1.2 12H5.2L4 8zm5-3h6l1 3H8l1-3zM9.5 11v6m5-6v6',

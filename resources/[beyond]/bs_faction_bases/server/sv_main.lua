@@ -30,12 +30,27 @@ local function flagRows()
  for _,r in ipairs(rows) do out[#out+1]={id=tonumber(r.id),factionId=r.faction_id,kind=normKind(r.kind),x=tonumber(r.x),y=tonumber(r.y),z=tonumber(r.z),heading=tonumber(r.heading) or 0,radius=tonumber(r.radius),status=r.status,label=r.flabel,reclaimBy=r.reclaim_by,reclaimEnds=tonumber(r.reclaim_ends) or 0} end
  return out
 end
+-- Which flag removal modes bs_building has switched on (F1). Decay is the least destructive and the fallback.
+local function removeModes()
+ local modes={decay=true,all=false}
+ if GetResourceState('bs_building')=='started' then
+  local ok,st=pcall(function() return exports.bs_building:FlagRemoveSettings() end)
+  if ok and type(st)=='table' and type(st.modes)=='table' then
+   modes.decay=st.modes.decay~=false;modes.all=st.modes.all==true
+   if not modes.decay and not modes.all then modes.decay=true end
+  end
+ end
+ return modes
+end
 -- Safezone flags are secret: only their own faction gets them.
 local function visibleFor(src)
  local f=faction(src);local mine=f and f.factionId;local out={}
+ local modes=removeModes()
  for _,flag in ipairs(Flags) do
   if flag.kind~='safezone' or flag.factionId==mine then
-   local c={};for k,v in pairs(flag) do c[k]=v end;c.mine=mine~=nil and flag.factionId==mine;out[#out+1]=c
+   local c={};for k,v in pairs(flag) do c[k]=v end;c.mine=mine~=nil and flag.factionId==mine
+   c.rmDecay=modes.decay;c.rmAll=modes.all
+   out[#out+1]=c
   end
  end
  return out
@@ -121,16 +136,20 @@ local function pickUp(src,id,mode)
  local f=faction(src);if not flag or not f or f.factionId~=flag.factionId or rank(src)~='owner' then return {ok=false,error=Lp(src, 'fb.leader_remove')} end
  if flag.status~='active' then return {ok=false,error=Lp(src, 'fb.flag_unavail')} end
  local at=point(src);if not at or dist(at,flag)>6.0 then return {ok=false,error=Lp(src, 'fb.too_far')} end
+ -- the mode the client asked for only counts when the owner left it switched on; bs_building decides
+ mode=mode=='all' and 'all' or 'decay'
+ local modes=removeModes()
+ if mode=='all' and not modes.all then mode=modes.decay and 'decay' or 'all' end
+ if mode=='decay' and not modes.decay then mode='all' end
  x('UPDATE bs_faction_flags SET status=? WHERE id=?',{'removed',flag.id})
  pcall(function() exports.bs_inventory:GiveItem(src,itemFor(flag.kind),1) end)
- mode=mode=='all' and 'all' or 'decay'
  guardLog(src,'flag_pickup',('%s flag #%d of %s (%s)'):format(flag.kind,flag.id,flag.factionId,mode),flag)
  Flags=flagRows();sync()
  -- bs_building takes down or abandons the pieces and fills the salvage crate
  local n=0
  if GetResourceState('bs_building')=='started' then
   local ok,res=pcall(function() return exports.bs_building:FlagRemoved(flag,mode,src) end)
-  if ok and type(res)=='table' then n=tonumber(res.n) or 0 end
+  if ok and type(res)=='table' then n=tonumber(res.n) or 0;if res.mode=='all' or res.mode=='decay' then mode=res.mode end end
  end
  return {ok=true,n=n,mode=mode}
 end

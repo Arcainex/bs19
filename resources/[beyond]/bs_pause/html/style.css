@@ -61,3 +61,12 @@ ol.rules { margin: 0; padding-left: 20px; } ol.rules li { margin: 6px 0; font-si
 .seg button.lock::after { content: 'VIP'; position: absolute; top: -7px; right: -4px; font-size: 9px; padding: 0 3px; color: rgb(var(--t-bg, 20,18,16)); background: var(--acc); letter-spacing: .05em; }
 .swatch { display: inline-flex; gap: 2px; margin-right: 6px; vertical-align: -1px; }
 .swatch i { width: 8px; height: 8px; border: 1px solid rgba(var(--t-ink, 255,255,255), .25); }
+
+/* Character select confirmation */
+.sw-name { font-size: 22px; letter-spacing: 2px; color: var(--acc2); text-transform: uppercase; }
+.sw-where { font-size: 13px; color: var(--dim); margin-top: 4px; }
+.sw-p { margin: 0 0 8px; font-size: 13px; color: rgb(var(--t-ink2, 207,200,184)); }
+.sw-warn { margin: 10px 0 4px; padding: 8px 10px; border-left: 2px solid var(--danger); background: rgba(var(--t-bad, 192,83,63), .08); font-size: 13px; color: rgb(var(--t-bad2, 240,176,163)); }
+.sw-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+.btn[disabled] { opacity: .4; cursor: not-allowed; }
+.btn[disabled]:hover { border-color: var(--danger); }

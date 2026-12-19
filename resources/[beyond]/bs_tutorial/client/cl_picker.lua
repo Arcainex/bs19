@@ -224,7 +224,9 @@ end
 RegisterNUICallback('pickSelect', function(data, cb)
     cb({})
     local f = card(type(data) == 'table' and data.id or '')
-    if f and TutPicker.active then local c = TutUtil.safeCam(f.cam); TutUtil.camTo(c.pos, c.look, 1800) end
+    if not (f and TutPicker.active) then return end
+    local c = TutUtil.safeCam(f.cam)
+    if TutPicker.active and pick and not pick.done then TutUtil.camTo(c.pos, c.look, 1800) end   -- picker may have closed meanwhile
 end)
 
 RegisterNUICallback('pickConfirm', function(data, cb)

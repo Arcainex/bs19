@@ -45,6 +45,7 @@ function Skills.Math.PerkList(treeId, level, owned)
             cost        = perk.cost or 1,
             order       = perk.order or 99,
             needsPerk   = perk.needsPerk,
+            branch      = perk.branch,
             pending     = perk.pending or false,
             trainer     = perk.trainer,
             owned       = owned and owned[id] and true or false,

@@ -741,7 +741,7 @@ return {
     ['cfg.x.rc.bl_saved'] = 'Lista negra guardada',
     ['cfg.x.rc.xyzh'] = 'X / Y / Z / rumbo',
     ['cfg.t.convoys_enabled'] = 'Convoyes activados',
-    ['cfg.t.allow_convoy_events_to_start_scheduled_and_admin_off_by_default'] = 'Permite que se inicien los eventos de convoy (programados y de admin). Desactivado por defecto.',
+    ['cfg.t.allow_convoy_events_to_start_scheduled_and_admin_off_by_default_scheduled_convoys_need_this_and_convoy_scheduled_both_on'] = 'Permite que se inicien los eventos de convoy (programados y de admin). Desactivado por defecto. Los convoyes programados necesitan esto Y "convoy: programado" activados.',
     ['cfg.t.headshot_only'] = 'Solo disparos a la cabeza',
     ['cfg.t.guns_kill_only_by_headshot_body_shots_stop_at_the_hp_floor_melee_ignores_this'] = 'Las armas de fuego solo matan con un disparo a la cabeza; los disparos al cuerpo se detienen en el mínimo de salud. El cuerpo a cuerpo lo ignora.',
     ['cfg.t.zombie_health_x'] = 'Vida de zombis x',

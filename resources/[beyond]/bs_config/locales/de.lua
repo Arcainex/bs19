@@ -741,7 +741,7 @@ return {
     ['cfg.x.rc.bl_saved'] = 'Blacklist gespeichert',
     ['cfg.x.rc.xyzh'] = 'X / Y / Z / Richtung',
     ['cfg.t.convoys_enabled'] = 'Konvois aktiviert',
-    ['cfg.t.allow_convoy_events_to_start_scheduled_and_admin_off_by_default'] = 'Erlaubt den Start von Konvoi-Events (geplant und per Admin). Standardmäßig aus.',
+    ['cfg.t.allow_convoy_events_to_start_scheduled_and_admin_off_by_default_scheduled_convoys_need_this_and_convoy_scheduled_both_on'] = 'Erlaubt den Start von Konvoi-Events (geplant und per Admin). Standardmäßig aus. Geplante Konvois brauchen dies UND „convoy: geplant“ eingeschaltet.',
     ['cfg.t.headshot_only'] = 'Nur Kopfschüsse',
     ['cfg.t.guns_kill_only_by_headshot_body_shots_stop_at_the_hp_floor_melee_ignores_this'] = 'Schusswaffen töten nur per Kopfschuss; Körpertreffer stoppen an der Lebensuntergrenze. Nahkampf ist ausgenommen.',
     ['cfg.t.zombie_health_x'] = 'Zombie-Leben x',

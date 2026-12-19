@@ -155,6 +155,7 @@ local function openMenu(forceTab)
 
     send({
         action   = 'open',
+        gamepad  = (function() local ok, v = pcall(function() return exports.bs_ui:GamepadEnabled() end) return ok and v == true end)(),
         recipes  = (craft and craft.ok) and craft.recipes or {},
         build    = (build and build.ok) and build or nil,
         entries  = visibleEntries,
@@ -188,26 +189,45 @@ end
 local function openQuickWheel()
     if open or opening then closeMenu() return end
     CreateThread(function()
-        local choice = BSB.Radial({
-            title = L('m.survivor'):upper(), blur = false, hold = false,
-            items = {
-                { id='inventory', label=L('q.inv'), icon='bag', note=L('q.inv_n') },
-                { id='craft', label=L('q.craft'), icon='wrench', note=L('q.craft_n') },
-                { id='build', label=L('q.build'), icon='scrap', note=L('q.build_n') },
-                { id='stats', label=L('m.survivor'), icon='heart', note=L('q.stats_n') },
-                { id='skills', label=L('q.skills'), icon='star', note=L('q.skills_n') },
-                { id='faction', label=L('q.faction'), icon='key', note=L('q.faction_n') },
+        -- bs_k9 adds its slice only while the feature is switched on (F1 > K9 Companion), so an off feature leaves no dead slice.
+        local k9 = false
+        if GetResourceState('bs_k9') == 'started' then
+            local ok, on = pcall(function() return exports.bs_k9:Enabled() end)
+            k9 = ok and on == true
+        end
+        local items = {
+                { id='inventory', label=L('q.inv'), icon='inventory', note=L('q.inv_n') },
+                { id='craft', label=L('q.craft'), icon='craft', note=L('q.craft_n') },
+                { id='build', label=L('q.build'), icon='build', note=L('q.build_n') },
+                { id='stats', label=L('m.survivor'), icon='survivor', note=L('q.stats_n') },
+                { id='skills', label=L('q.skills'), icon='skills', note=L('q.skills_n') },
+                { id='faction', label=L('q.faction'), icon='faction', note=L('q.faction_n') },
+                -- F5 and the clothing shortcut open the same wardrobe.
+                { id='companion', label=L('q.companion'), icon='companion', disabled=GetResourceState('bs_survivor_link') ~= 'started' },
+                { id='clothing', label=L('q.clothes'), icon='wardrobe', note=L('q.clothes_n') },
                 { id='needs', label='Needs', icon='needs', note='Bodily needs' },
-                { id='radio', label=L('q.radio'), icon='radio', note=L('q.radio_n') },
+                { id='radio', label=L('q.radio'), icon='walkie', note=L('q.radio_n') },
                 { id='settings', label=L('q.settings'), icon='gear', note=L('q.settings_n') },
-            },
-        })
+        }
+        -- Right after Companion.
+        if k9 then table.insert(items, 8, { id='k9', label=L('q.k9'), icon='paw', note=L('q.k9_n') }) end
+        local choice = BSB.Radial({ title = L('m.survivor'):upper(), blur = false, hold = false, items = items })
         if choice == 'inventory' then exports.bs_inventory:Open()
+        elseif choice == 'companion' then TriggerEvent('bs:link:openWheel')
+        elseif choice == 'k9' then TriggerEvent('bs:k9:openWheel')
         elseif choice == 'skills' then exports.bs_inventory:Open('skills')
         elseif choice == 'stats' then TriggerEvent('bs:survivor:open')
         elseif choice == 'craft' then exports.bs_inventory:Open('craft')
         elseif choice == 'needs' then TriggerEvent('bs:bodily:open')
         elseif choice == 'radio' then TriggerEvent('bs:walkie:open')
+        elseif choice == 'clothing' then
+            -- bs_radial has already dropped NUI focus by the time Poll reports the pick, so the wheel can take it.
+            if GetResourceState('bs_emotes') ~= 'started' then
+                TriggerEvent('bs:ui:notify', { type = 'warn', message = L('m.res_not_running', { name = 'bs_emotes' }) })
+            else
+                local ok, err = pcall(function() exports.bs_emotes:OpenClothingWheel() end)
+                if not ok then print(('^1[BeyondSurvival]^7 (menu) bs_emotes:OpenClothingWheel failed: %s'):format(err)) end
+            end
         elseif choice == 'settings' then exports.bs_inventory:Open('settings')
         elseif choice == 'build' and GetResourceState('bs_building') == 'started' then TriggerEvent('bs:building:open', 'bar')
         elseif choice == 'faction' then openMenu('faction')
@@ -523,6 +543,26 @@ RegisterNUICallback('refresh', function(_, cb)
     end)
 end)
 
+-- Pad navigation: NUI focus does not stop controller input, so the pad's game actions are switched off while
+-- the menu is up and the pad was the last device used. Keyboard and mouse are already held by the focus.
+local PAD_FOOT = { 0, 1, 2, 3, 4, 5, 6, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 30, 31, 32, 33, 34, 35, 36, 37,
+    44, 45, 47, 58, 140, 141, 142, 143, 257, 263, 264 }
+local PAD_VEH = { 59, 60, 63, 64, 68, 69, 70, 71, 72, 73, 74, 75, 76, 80, 85, 86, 99, 100 }
+local padNav, padCheckAt = false, 0
+local function blockPadGame()
+    local t = GetGameTimer()
+    if t >= padCheckAt then
+        padCheckAt = t + 500
+        local ok, v = pcall(function() return exports.bs_ui:GamepadEnabled() end)
+        padNav = ok and v == true
+    end
+    if not padNav or IsUsingKeyboard(0) then return end
+    for i = 1, #PAD_FOOT do DisableControlAction(0, PAD_FOOT[i], true) end
+    if IsPedInAnyVehicle(PlayerPedId(), false) then
+        for i = 1, #PAD_VEH do DisableControlAction(0, PAD_VEH[i], true) end
+    end
+end
+
 -- World behind the hub: a NUI page cannot blur the game, so use GTA's own blur (like the pause menu).
 CreateThread(function()
     while true do
@@ -532,6 +572,7 @@ CreateThread(function()
             DisableControlAction(0, 24, true)
             DisableControlAction(0, 25, true)
             DisableControlAction(0, 21, true)
+            blockPadGame()
         else
             Wait(250)
         end

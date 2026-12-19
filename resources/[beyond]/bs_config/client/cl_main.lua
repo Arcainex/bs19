@@ -105,3 +105,7 @@ RegisterNUICallback('selectionPosition', function(_, cb)
     local ped=PlayerPedId();local at=GetEntityCoords(ped)
     cb({ok=true,x=at.x,y=at.y,z=at.z,h=GetEntityHeading(ped)})
 end)
+
+-- Dying or leaving the character with this panel open must not leave the cursor behind.
+RegisterNetEvent('bs:medical:died', function() close() end)
+AddEventHandler('bs:hook:player:unloaded', function() close() end)

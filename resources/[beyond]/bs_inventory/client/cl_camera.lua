@@ -23,7 +23,6 @@ local function load()
     end
 end
 load()
-if BSFieldViewModel then BSFieldViewModel.SetLookSmoothing(cfg.smooth,cfg.amount) end
 
 local function save() SetResourceKvp(KVP, json.encode(cfg)) end
 
@@ -55,8 +54,6 @@ local function firstPerson(ped)
     return GetFollowPedCamViewMode() == 4
 end
 
--- bs_bodycam owns the view while its mode is on.
-local function bodycam() return LocalPlayer.state.bsBodycam == true end
 
 local function releaseCam()
     if cam then
@@ -170,7 +167,7 @@ CreateThread(function()
             -- NUI focus (inventory, chat) only pauses look smoothing; the FOV camera stays, so no zoom jump.
             local uiOpen = IsNuiFocused()
             local busy = IsPauseMenuActive() or IsPedDeadOrDying(ped, true)
-                or IsCinematicCamRendering() or firstPerson(ped) or bodycam()
+                or IsCinematicCamRendering() or firstPerson(ped)
             -- Another script owns the view (cutscene, inspect cam): step aside.
             local rc = GetRenderingCam()
             local foreign = rc ~= -1 and rc ~= cam and rc ~= VehCamHandle()
@@ -220,7 +217,6 @@ exports('SetCameraSetting', function(key, v)
     elseif key == 'camChase' then cfg.chase = v == true
     else return false end
     save()
-    if BSFieldViewModel then BSFieldViewModel.SetLookSmoothing(cfg.smooth,cfg.amount) end
     return true
 end)
 
@@ -278,7 +274,7 @@ do
             local lookBack = IsControlPressed(0, 79) or IsControlPressed(0, 26) or IsDisabledControlPressed(0, 26)
             local want = (cfg.smooth or cfg.chase) and veh ~= 0 and not IsNuiFocused() and not IsPauseMenuActive()
                 and GetFollowVehicleCamViewMode() ~= 4 and not IsPlayerFreeAiming(PlayerId())
-                and not lookBack and not IsPedDeadOrDying(ped, true) and not IsCinematicCamRendering() and not bodycam()
+                and not lookBack and not IsPedDeadOrDying(ped, true) and not IsCinematicCamRendering()
             local rc = GetRenderingCam()
             local foreign = rc ~= -1 and rc ~= vcam
             if foreign then want = false end

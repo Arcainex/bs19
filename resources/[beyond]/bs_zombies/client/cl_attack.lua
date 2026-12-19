@@ -19,6 +19,7 @@ local Swing = {
     token    = 0,       -- increments once per grab
     deadline = 0,       -- GetGameTimer() past which this grab counts as stranded
     stage    = 'idle',  -- where it got to, for the stranded message
+    cancelled = false,  -- set by a melee hit during the windup (cancelWindup)
 }
 
 -- Getting up (ragdoll, get-up clip, a fighting knockdown, takedown): no swings or reaching until it has
@@ -244,6 +245,13 @@ function Zombies.TryStrike(entry)
     -- Zombie godmode, not plain godmode
     if isZombieGodmoded() then return false end
 
+    -- Owner decision 27 Oct: walkers cannot grab a player mid parkour move (vault, climb, slide, roll...).
+    -- bs_parkour publishes the move on the LocalPlayer.state.bsParkour state bag; cheaper than its IsInMove export.
+    if A.noGrabMidParkour ~= false then
+        local pk = LocalPlayer.state.bsParkour
+        if type(pk) == 'table' and pk.active == true then return false end
+    end
+
     -- Walkers on the ground, or still getting up, do not attack
     if recovering(entry, now) then return false end
 
@@ -257,12 +265,6 @@ function Zombies.TryStrike(entry)
         return false
     end
 
-    -- Freeflow hooks: only a few walkers take turns on you (cl_fight_hooks.lua)
-    local C = Zombies.Combat
-    local hooks = C and C.enabled and Zombies.CombatTokenFull ~= nil
-    if hooks and Zombies.CombatTokenFull(entry.id, now) then return false end
-    local lead = hooks and math.max(0, C.windupLeadMs or 0) or 0
-
     Crumb('grab', 'start id=%s', tostring(entry.id))
     -- Each grab gets its own token and deadline
     entry.nextAttack = now + (A.cooldown or 1400)
@@ -270,7 +272,8 @@ function Zombies.TryStrike(entry)
     Swing.active   = true
     Swing.id       = entry.id
     Swing.stage    = 'windup'
-    Swing.deadline = now + lead + (A.windup or 420) + (A.swingTime or 1100)
+    Swing.cancelled = false
+    Swing.deadline = now + (A.windup or 420) + (A.swingTime or 1100)
                          + (A.strandedGraceMs or 2500)
 
     local token = Swing.token
@@ -284,12 +287,9 @@ function Zombies.TryStrike(entry)
         SetEntityHeading(entry.ped, GetHeadingFromVector_2d(pAt.x - zAt.x, pAt.y - zAt.y))
     end
 
-    if hooks then
-        Zombies.CombatTakeToken(entry.id, now + lead + (A.swingTime or 1100))
-        -- Tells bs_fighting a hit is coming, and in how many ms (counter window)
-        if C.windupEvent ~= false then TriggerEvent('bs:z:windup', entry.id, lead + (A.windup or 420)) end
-    end
-    if lead <= 0 then playSwing(entry.ped) end
+    -- Local: a bite is coming at this player in this many ms (phase 2 reactions can listen)
+    TriggerEvent('bs:z:windup', entry.id, A.windup or 420)
+    playSwing(entry.ped)
 
     -- Everyone else sees the same walker swing at the same moment.
     entry.state = 'grab'
@@ -307,25 +307,23 @@ function Zombies.TryStrike(entry)
         -- Body runs under pcall and the release happens afterwards no matter what
         local ok, err = pcall(function()
 
-        -- Telegraph first; a walker staggered meanwhile (counter) never swings
-        local countered = false
-        if lead > 0 then
-            Wait(lead)
-            countered = Zombies.IsStaggered ~= nil and Zombies.IsStaggered(entry.id)
-            if not countered then playSwing(entry.ped) end
-        end
-
         -- The windup makes the attack avoidable
         local dodgedAtStart = false
         if GetResourceState('bs_skills') == 'started' then
             local okD, d = pcall(function() return exports.bs_skills:IsDodging() end)
             dodgedAtStart = okD and d == true
         end
-        Wait(A.windup or 420)
+        -- Waited in short steps: a melee hit on this walker during the windup cancels the bite (cancelWindup below)
+        local windupEnd = GetGameTimer() + (A.windup or 420)
+        while GetGameTimer() < windupEnd and not (Swing.token == token and Swing.cancelled) do Wait(20) end
+        local countered = Swing.token == token and Swing.cancelled == true
         Swing.stage = 'claw'
+        if countered then
+            Crumb('grab', 'cancelled id=%s (hit in windup)', tostring(entry.id))
+            stopSwing(entry.ped)
+        end
 
         local me = PlayerPedId()
-        if hooks and Zombies.IsStaggered and Zombies.IsStaggered(entry.id) then countered = true end
         local connected = not countered and
             DoesEntityExist(entry.ped)
             and not IsEntityDead(entry.ped)
@@ -479,6 +477,31 @@ CreateThread(function()
             clearSwing()
         end
     end
+end)
+
+-- Your hit cancels a walker's bite windup (Zombies.Melee.windupCancel). Only the windup: once the claw stage is
+-- reached the bite has been decided. The walker cannot start another bite for windupRecoverMs.
+local function cancelWindup(id)
+    local M = Zombies.Melee or {}
+    if M.windupCancel == false then return end
+    id = tonumber(id)
+    if not id or not Swing.active or Swing.id ~= id or Swing.stage ~= 'windup' then return end
+    Swing.cancelled = true
+    local entry = Zed and Zed.live and Zed.live[id]
+    if entry then
+        local recover = GetGameTimer() + math.max(0, math.floor(tonumber(M.windupRecoverMs) or 900))
+        entry.nextAttack = math.max(entry.nextAttack or 0, recover)
+    end
+end
+
+-- Registered locally the moment the weapon touches it (cl_melee.lua)
+AddEventHandler('bs:z:meleeContact', function(hit)
+    if type(hit) == 'table' and not hit.filler then cancelWindup(hit.id) end
+end)
+
+-- Confirmed by the server: covers a hit by another player on the walker biting you
+RegisterNetEvent('bs:z:hurt', function(id, _, _, melee)
+    if melee == true then cancelWindup(id) end
 end)
 
 -- Nothing holds the player, so this always answers false. bs_core's unstick check calls it.

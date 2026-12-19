@@ -11,7 +11,7 @@ local function apply(value)
     for _,p in ipairs(rules.locations or {}) do
         local id='furniture_'..p.id
         zoneIds[id]=true
-        Registry.AddZone(id,vector3(p.x,p.y,p.z),math.min(2.4,p.radius),{{label='Search furniture',icon='search',distance=2.4,action=function()
+        Registry.AddZone(id,vector3(p.x,p.y,p.z),math.min(2.4,p.radius),{{labelKey='scavenge.furniture',label=L('scavenge.furniture'),icon='search',distance=2.4,action=function()
             TriggerEvent('bs:scavenge:furniture',p)
         end}})
     end
@@ -38,9 +38,9 @@ CreateThread(function()
                             Registry.AddEntity(obj,{{label=label,icon='search',distance=2.2,action=function()
                                 local begin=BSB.Await('scavenge:begin',6000,p.id)
                                 if not begin or not begin.ok then return end
-                                if not exports.bs_interactions:RunSearch('Collecting supplies',1200,{pose='kneel',entity=obj}) then return end
+                                if not exports.bs_interactions:RunSearch(L('scavenge.collecting'),1200,{pose='kneel',entity=obj}) then return end
                                 local result=BSB.Await('scavenge:take',8000,p.id)
-                                TriggerEvent('bs:ui:notify',{type=result and result.ok and 'success' or 'warn',message=result and result.ok and 'Supplies collected' or result and result.error or 'Nothing here'})
+                                TriggerEvent('bs:ui:notify',{type=result and result.ok and 'success' or 'warn',message=result and result.ok and L('scavenge.collected') or result and result.error or L('scavenge.nothing')})
                             end}})
                         end
                 end

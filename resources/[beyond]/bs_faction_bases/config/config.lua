@@ -12,6 +12,11 @@ FactionBases.Settings = {
     flagPoleModels = { 'prop_flagpole_2a', 'prop_flagpole_1a', 'prop_flagpole_2b' }, -- bs_factions draws the emblem cloth on top
     placementDistance = 6.0,
     edgeMarker = true,       -- members see a ring at the safezone edge
+    -- Flag pole seating and its use point. The pole has no collision, so the actions sit at its foot.
+    flagSeatDrop  = 1.5,     -- metres the pole may settle below the spot it was planted on (0 = never move it)
+    flagSeatRise  = 1.0,     -- metres above that spot where the surface probe starts
+    flagUseHeight = 0.7,     -- the use point sits this far above the pole's foot
+    flagUseRadius = 2.2,     -- how close you have to stand for the flag options
 }
 FactionBases.DefaultRoles = {
     leader = { label='Leader', build=true, deposit=true, withdraw=true, manage=true, reclaim=true },

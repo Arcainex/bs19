@@ -1,27 +1,12 @@
-BS19 v1.1.0 — How to update
+BS19 v1.2.0
 
-v1.1.0 is a large update with new resources and four database migrations.
-On a server you never edited, a clean reinstall is the easiest path. On a
-server you changed, follow these steps.
+1. Stop the server. Back up the database, resources and configuration together.
+2. Unpack the release in a separate folder. Keep your database settings, keys and permissions.
+3. Replace stock resource folders as a set. Merge local edits separately. Compare the new server.cfg with yours and remove startup entries for retired resources.
+4. Start bs_building_assets before bs_building. Include bs_k9 if you want to configure dog companions. Keep the existing map unless you are updating it separately.
+5. Start the server and let bs_core apply the pending migrations. Check the console for database errors before letting players join.
+6. Test an existing character, their inventory, a stored vehicle and a base. To roll back, restore the matching database and files together.
 
-1. Stop the server and back up its folder and database.
-2. Download v1.1.0 into a separate folder. Do not run the fresh-install recipe
-   against an existing server, and do not extract the download over your files.
-3. Copy the new resources into resources/[beyond] (and resources/[compat],
-   resources/[prototypes]): bs_bodycam, bs_darkzone, bs_fighting, bs_fpdebug,
-   bs_missions, bs_parkour, bs_pass, bs_survivor, bs_survivor_link, bs_voice,
-   qbx_core and the three bs_attachment_* model packs.
-4. For resources you never edited, take the v1.1.0 copy. For edited ones,
-   compare your copy with v1.1.0 and merge the changes. Keep a backup.
-5. Compare your server.cfg with the v1.1.0 one and add the new ensure lines in
-   the same order. bs_voice replaces pma-voice. bs_esx_bridge is no longer
-   started by default; keep it if you rely on it.
-6. Keep your credentials, F1 profiles, custom resources and database. The new
-   migrations (045-048) run on their own when bs_core starts. 048 renames the
-   old backpack items and keeps their contents.
-7. Restart the full server. If a problem appears, stop it and restore your
-   backup.
+The txAdmin recipe and SQL manual installer are for fresh installations only.
 
-Download: https://github.com/Arcainex/bs19/releases/tag/v1.1.0
-Guide: https://bs19.org/docs/owners/how-to-update/
-Changes: see CHANGELOG.md
+https://bs19.org/docs/owners/how-to-update/

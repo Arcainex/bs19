@@ -475,6 +475,9 @@ AddEventHandler('bs:hook:player:unloaded', function(player)
     if s then cancel(s, 'Character changed') end
 end)
 
+-- In a trade, invited or open. bs_pause refuses Character select while this is true.
+exports('IsTrading', function(src) return sessions[tonumber(src)] ~= nil end)
+
 CreateThread(function()
     while true do
         Wait(1000)

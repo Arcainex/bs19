@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'bs_zombies'
 author 'BeyondSurvival'
-description 'BeyondSurvival - server-synced walkers: one list, one health pool, hosted AI, individual-zombie simulation'
+description 'BeyondSurvival - server-synced walkers: one list, one health pool, hosted behaviour, individual-zombie simulation'
 version '3.0.0'
 
 -- bs_zombies - merged manifest for the simulation layer
@@ -53,8 +53,6 @@ client_scripts {
     -- After cl_combat (reports through its hitmarker event) and after cl_sync
     'client/cl_damage.lua',
     'client/cl_execute.lua',
-    -- Hooks for bs_fighting freeflow (Zombies.Combat)
-    'client/cl_fight_hooks.lua',
     'client/cl_finisher.lua',
     'client/cl_horde.lua',
     'client/cl_crawl.lua',
@@ -75,6 +73,15 @@ client_scripts {
     'client/cl_sim_stance.lua',
     -- Hybrid population: local filler walkers that promote into networked ones
     'client/cl_filler.lua',
+    -- Melee contact detector: after cl_damage (Zombies.ReportHit) and cl_filler (Zed.FillerNear / FillerMeleeHit)
+    'client/cl_melee.lua',
+    -- Hit reactions, hit-stop, stagger state and melee stamina: listens to cl_melee's bs:z:meleeContact
+    'client/cl_melee_react.lua',
+    -- Phase 2b: takedown camera (ESC setting), the paired takedown player used by cl_execute and cl_finisher,
+    -- and the shove / crawler stomp key
+    'client/cl_takedown_cam.lua',
+    'client/cl_takedown_pair.lua',
+    'client/cl_shove.lua',
     -- Last: the pool watchdog reaches into Zed.live and the corpse table, so what it culls must exist first.
     'client/cl_pools.lua',
 }
@@ -88,6 +95,10 @@ server_scripts {
     -- See the top of sv_sectors.lua
     'server/sv_sectors.lua',
     'server/sv_registry.lua',
+    -- Melee hit reactions: stagger state and forwarding to the walker's owner. After sv_registry (Registry, bs:z:dmg).
+    'server/sv_melee_react.lua',
+    -- Phase 2b: automatic takedowns on a killing blow, owner forward of a two-clip takedown, crawler stomp. After sv_registry.
+    'server/sv_takedown.lua',
     -- Point-of-interest board
     -- After sv_registry, before sv_director (which publishes to it on every accepted noise)
     'server/sv_poi.lua',

@@ -14,7 +14,6 @@ const G={
  rail:'<path d="M6 20h36v8H6z"/><path d="M10 20v-4M16 20v-4M22 20v-4M28 20v-4M34 20v-4M40 20v-4"/>',
  bipod:'<path d="M8 12h32v6H8z"/><path d="M20 18l-8 22M28 18l8 22M10 40h4M34 40h4"/>',
  piece:'<path d="M28 8a8 8 0 0 0-8 10L8 30l6 6 12-12a8 8 0 0 0 10-8l-5 3-4-4z"/>',
- sticker:'<path d="M10 8h28v20L28 40H10z"/><path d="M38 28H28v12"/><path d="M17 18h14M17 24h8"/>',
 };
 function kind(slot,item){
  const s=String(slot||''),i=String(item||'').toLowerCase();
@@ -27,7 +26,6 @@ function kind(slot,item){
  if(/stock|brace/.test(i))return'stock';
  if(/rail|handguard|shroud/.test(i))return'rail';
  if(/bipod/.test(i))return'bipod';
- if(s==='sticker')return'sticker';
  return'piece';
 }
 const glyph=k=>`<svg class="bs-part-glyph" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${G[k]||G.piece}</svg>`;

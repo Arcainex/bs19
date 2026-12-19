@@ -27,19 +27,22 @@ local function open(wheel)
     local hit,aimed=GetEntityPlayerIsFreeAimingAt(PlayerId())
     aimedTarget=hit and aimed~=0 and IsEntityAPed(aimed)and not IsPedAPlayer(aimed)and NetworkGetNetworkIdFromEntity(aimed)or nil
     local result=BSB.Await('link:roster',7000)
-    if not result or not result.ok then notify(result and result.error or 'Survivor Link unavailable.');return end
+    if not result or not result.ok then notify(result and result.error or L('link.unavailable'));return end
     TriggerEvent('bs:ui:opened','survivorLink')
-    opened=true;SetNuiFocus(true,true);post({action='open',wheel=wheel==true,data=result})
+    local okIcons,icons=pcall(function()return exports.bs_radial:Icons()end)
+    opened=true;SetNuiFocus(true,true);post({action='open',data=result,icons=okIcons and icons or nil})
 end
 RegisterNetEvent('bs:link:open',function()CreateThread(function()open(false)end)end)
 RegisterCommand('survivorlink',function()CreateThread(function()open(false)end)end,false)
 -- Retire the old F7 command so a saved mapping cannot conflict with VIP.
 RegisterCommand('+survivorlink',function()end,false)
 RegisterCommand('-survivorlink',function()end,false)
-RegisterCommand('+bs_link_wheel',function()CreateThread(function()open(true)end)end,false)
+-- Old saved L bindings can still fire. F5 dispatches the dedicated openWheel event.
+RegisterCommand('+bs_link_wheel',function()end,false)
 RegisterCommand('-bs_link_wheel',function()end,false)
-RegisterKeyMapping('+bs_link_wheel','Survivor Link command wheel','keyboard','L')
+AddEventHandler('bs:link:openWheel',function()CreateThread(function()open(true)end)end)
 RegisterNUICallback('close',function(_,cb)close();cb({ok=true})end)
+---@return table
 local function action(route,...)
     if acting then return {ok=false,error='Please wait.'}end
     acting=true
@@ -67,16 +70,6 @@ local function switchControl(cb)
     if cb then cb(result)end
 end
 RegisterNUICallback('switch',function(_,cb)CreateThread(function()switchControl(cb)end)end)
-RegisterNUICallback('command',function(data,cb)CreateThread(function()
-    local target
-    if data.command=='target'then
-        if not aimedTarget then cb({ok=false,error='Aim at an NPC before opening the wheel.'});notify('Aim at an NPC before opening the wheel.');return end
-        target=aimedTarget
-    end
-    local result=action('link:command',data.command,target,data.stance);cb(result)
-    if result.queued then notify(result.label)end
-    if result.ok then PlaySoundFrontend(-1,'NAV_UP_DOWN','HUD_FRONTEND_DEFAULT_SOUNDSET',true);close()end
-end)end)
 -- His gear uses the normal inventory layout with his character as the subject.
 local function openGear(cb)
     local result=action('link:inventory')
@@ -89,90 +82,149 @@ local function setAmmo(mode,cb)
     if cb then cb(result)end
 end
 RegisterNUICallback('gear',function(_,cb)CreateThread(function()openGear(cb)end)end)
-RegisterNUICallback('ammoMode',function(data,cb)CreateThread(function()setAmmo(data.mode,cb)end)end)
 startTrade=function()
     close()
     action('link:tradeStart')
 end
-RegisterNUICallback('tradeStart',function(_,cb)CreateThread(function()cb({ok=true});startTrade()end)end)
-RegisterNUICallback('bags',function(_,cb)CreateThread(function()cb(action('link:bags'))end)end)
-RegisterNUICallback('trade',function(data,cb)CreateThread(function()cb(action('link:trade',data.direction,data.slot,data.id))end)end)
 local function reviveCompanion(cb)
     local result=action('link:reviveStart')
     if not result.ok then if cb then cb(result)end;return end
     close()
     local ped=PlayerPedId()
     local body=companion and entity(companion.net)
-    -- Kneel and inject; the progress bar is the same medical one players get.
-    local used=BSLinkRevive.Start(body,result.duration)
+    -- Turn to face him and get the syringe into your hand first, then let RunSearch own the kneel and the bar
+    -- together. pose='kneel' is the framework's own medic kneel, so the pose cannot outlast or undercut the bar
+    -- and WASD cancels it like every other kneeling action. entity=body stands you up if the body goes away.
+    BSLinkRevive.Prepare(body)
     local ok,completed=pcall(function()
-        return exports.bs_interactions:RunSearch('Reviving survivor',result.duration,{pose='none'})
+        return exports.bs_interactions:RunSearch(L('link.reviving'),result.duration,{pose='kneel',entity=body})
     end)
-    BSLinkRevive.Stop(used)
+    BSLinkRevive.Finish()
     if not ok or not completed or IsEntityDead(ped)then
-        result={ok=false,error='Revival interrupted.'}
+        result={ok=false,error=L('link.revive_interrupted')}
+        notify(result.error)
         if cb then cb(result)end
         return
     end
     result=action('link:reviveFinish');if cb then cb(result)end
 end
-openWheel=function()
+-- Same wheel and look as F5 (survivorStyle). Picking a stance carries it into the next order, as the old Orders tab did.
+local ORDERS={{'follow','order_follow'},{'wait','order_wait'},{'guard','order_guard'},{'hide','order_hide'},{'sit','order_sit'},
+    {'regroup','order_regroup'},{'enter','car_door'},{'exit','door'},{'target','order_target'},{'cancel','close'}}
+local STANCES={{'defensive','order_guard'},{'aggressive','weapon'},{'hidden','order_hide'}}
+local nextStance
+local function orderItems(c,listening)
+    local out={}
+    for _,o in ipairs(ORDERS)do
+        out[#out+1]={id=o[1],label=L('link.o_'..o[1]),icon=o[2],note=L('link.o_'..o[1]..'_n'),active=c and c.command==o[1]or nil,
+            disabled=not listening or(o[1]=='target'and not aimedTarget)}
+    end
+    return out
+end
+-- Despawn while he is out, Call back while he is despawned (same slot). Dismiss keeps its own slot and meaning:
+-- it ends the link (he goes back to Survivors, leaves the squad, summon cooldown); despawn only puts him away.
+local function parkItem(c,status,result)
+    local on=result.parkEnabled~=false
+    local p=result.parked
+    if not c and p then
+        local wait=tonumber(p.wait)or 0
+        local inCar=IsPedInAnyVehicle(PlayerPedId(),false)
+        return {id='callback',label=L('link.w_callback'),icon='order_regroup',disabled=not on or wait>0 or inCar,
+            note=inCar and L('link.w_park_car')or wait>0 and L('link.w_park_wait',{s=wait})or p.name}
+    end
+    -- Greyed while he sits in a car (the server refuses it too); body may not be streamed, then the server decides.
+    local body=c and entity(c.net)
+    local inCar=body and IsPedInAnyVehicle(body,false)or false
+    return {id='despawn',label=L('link.w_despawn'),icon='walk',disabled=not on or not c or status~='alive'or inCar,
+        note=inCar and L('link.w_park_car')or c and L('link.w_despawn_n')or nil}
+end
+local function despawnCompanion()
+    local result=action('link:despawn')
+    if result.ok then notify(result.label)end
+end
+local function callBack()
+    local spot=BSLinkPark.SafeSpot()
+    if not spot then notify(L('link.e_no_spot'));return end
+    local result=action('link:callBack',spot)
+    if result.ok then notify(result.label)end
+end
+openWheel=function(section)
     if wheelBusy or acting or not exports.bs_core:IsLoaded()then return end
     wheelBusy=true
     close()
     local hit,ped=GetEntityPlayerIsFreeAimingAt(PlayerId())
     aimedTarget=hit and ped~=0 and IsEntityAPed(ped)and not IsPedAPlayer(ped)and NetworkGetNetworkIdFromEntity(ped)or nil
     local result=refresh()
-    if not result or not result.ok then wheelBusy=false;notify('Survivor Link unavailable.');return end
+    if not result or not result.ok then wheelBusy=false;nextStance=nil;notify(L('link.unavailable'));return end
     local c=result.companion
     companion=c or nil
-    local alive=c and c.life and c.life.status=='alive'
+    local status=c and c.life and c.life.status
+    local alive=status=='alive'
     -- Orders also go to a downed companion; he carries them out once he is up.
-    local listening=c and c.life and c.life.status~='dead'
-    local orders={}
-    for _,entry in ipairs({{'follow','Follow','hand'},{'wait','Hold here','hand'},{'guard','Guard','vest'},
-        {'hide','Stay hidden','mask'},{'sit','Sit tight','hand'},{'regroup','Regroup','hand'},
-        {'enter','Get in','door'},{'exit','Get out','door'},{'target','Target NPC','scope'},{'cancel','Stand down','hand'}})do
-        orders[#orders+1]={id=entry[1],label=entry[2],icon=entry[3],disabled=not listening or(entry[1]=='target'and not aimedTarget)}
+    local listening=c and status~='dead'
+    local items,title
+    if section=='orders'then
+        items=orderItems(c,listening)
+        title=L('link.w_orders'):upper()..(nextStance and(' / '..L('link.stance_'..nextStance):upper())or '')
+    else
+        nextStance=nil
+        local stances,ammo={},{}
+        for _,s in ipairs(STANCES)do
+            stances[#stances+1]={id='stance:'..s[1],label=L('link.stance_'..s[1]),icon=s[2],note=L('link.stance_'..s[1]..'_n'),active=c and c.stance==s[1]or nil}
+        end
+        for _,a in ipairs({{'conserve','ammo'},{'normal','magazine'},{'free','weapon'}})do
+            ammo[#ammo+1]={id='ammo:'..a[1],label=L('link.ammo_'..a[1]),icon=a[2],note=L('link.ammo_'..a[1]..'_hint'),active=c and(c.ammoMode or 'normal')==a[1]or nil}
+        end
+        title=L('link.wheel_title')
+        items={
+            {id='switch',label=L('link.w_switch'),icon='seat_swap',disabled=not alive,note=alive and c.name or L('link.w_switch_none')},
+            {id='orders',label=L('link.w_orders'),icon='order_follow',disabled=not listening,note=listening and not alive and L('link.order_wait')or nil,submenu=orderItems(c,listening)},
+            {id='stance',label=L('link.w_stance'),icon='order_guard',disabled=not listening,note=c and c.stance and L('link.stance_'..c.stance)or L('link.w_stance_n'),submenu=stances},
+            {id='ammo',label=L('link.ammo_title'),icon='ammo',disabled=not c,note=c and L('link.ammo_'..(c.ammoMode or 'normal'))or nil,submenu=ammo},
+            {id='gear',label=L('link.inv_open'),icon='inventory',disabled=not c or status=='dead'},
+            {id='trade',label=L('link.w_trade'),icon='key_give',disabled=not alive or C.allowTrade==false},
+            {id='revive',label=L('link.w_revive'),icon='heart',disabled=status~='downed'or(c and c.life.flat)==true},
+            {id='recruit',label=L('link.w_recruit'),icon='key',disabled=not alive,submenu={
+                {id='recruit:faction',label=L('link.w_recruit_faction'),icon='faction'},
+                {id='recruit:squad',label=L('link.w_recruit_squad'),icon='companion'},
+            }},
+            parkItem(c,status,result),
+            {id='dismiss',label=L('link.w_dismiss'),icon='close',danger=true,disabled=not c or status=='downed'or status=='grabbed',note=c and L('link.w_dismiss_n')or nil},
+            {id='manage',label=L('link.w_survivors'),icon='survivor',note=L('link.w_survivors_n')},
+        }
     end
-    local ok,choice=pcall(function()return BSB.Radial({title='SURVIVOR LINK',blur=false,hold=false,items={
-        {id='switch',label='Switch survivor',icon='star',disabled=not alive,note=alive and c.name or 'Call a living survivor first'},
-        {id='orders',label='Orders',icon='hand',disabled=not listening,note=listening and not alive and L('link.order_wait')or nil,submenu=orders},
-        {id='trade',label='Trade',icon='bag',disabled=not alive},
-        {id='gear',label=L('link.inv_open'),icon='bag',disabled=not c or c.life.status=='dead'},
-        {id='ammo',label=L('link.ammo_title'),icon='scope',disabled=not c,note=c and L('link.ammo_'..(c.ammoMode or 'normal'))or nil,submenu={
-            {id='ammo:conserve',label=L('link.ammo_conserve'),icon='scope',note=L('link.ammo_conserve_hint')},
-            {id='ammo:normal',label=L('link.ammo_normal'),icon='scope',note=L('link.ammo_normal_hint')},
-            {id='ammo:free',label=L('link.ammo_free'),icon='scope',note=L('link.ammo_free_hint')},
-        }},
-        {id='revive',label='Revive',icon='heart',disabled=not c or not c.life or c.life.status~='downed'},
-        {id='manage',label='Survivors',icon='gear',note='Call or manage your saved survivors'},
-    }})end)
+    local ok,choice=pcall(function()return BSB.Radial({title=title,survivorStyle=true,blur=false,hold=false,items=items})end)
     wheelBusy=false
+    local stance=nextStance;nextStance=nil
     if not ok or not choice then return end
     if choice=='switch'then switchControl()
     elseif choice=='revive'then reviveCompanion()
     elseif choice=='gear'then openGear()
-    elseif type(choice)=='string'and choice:sub(1,5)=='ammo:'then setAmmo(choice:sub(6))
     elseif choice=='trade'then startTrade()
     elseif choice=='manage'then open(false)
+    elseif choice=='dismiss'then action('link:dismiss')
+    elseif choice=='despawn'then despawnCompanion()
+    elseif choice=='callback'then callBack()
+    elseif type(choice)=='string'and choice:sub(1,5)=='ammo:'then setAmmo(choice:sub(6))
+    elseif type(choice)=='string'and choice:sub(1,7)=='stance:'then nextStance=choice:sub(8);openWheel('orders')
+    elseif choice=='recruit:faction'then local r=action('link:factionJoin');if r.ok then notify(r.message or L('link.recruited'))end
+    elseif choice=='recruit:squad'then local r=action('link:squadJoin');if r.ok then notify(L('link.squad_joined',{squad=r.label or ''}))end
     else
-        local result=action('link:command',choice,choice=='target'and aimedTarget or nil,choice=='hide'and 'hidden'or(c.stance or 'defensive'))
+        local result=action('link:command',choice,choice=='target'and aimedTarget or nil,choice=='hide'and 'hidden'or(stance or(c and c.stance)or 'defensive'))
         if result.queued then notify(result.label)end
     end
 end
 RegisterNUICallback('revive',function(_,cb)CreateThread(function()reviveCompanion(cb)end)end)
+-- The companion's Orders interaction opens the orders wheel straight away.
 AddEventHandler('bs:link:openTab',function(tab)
     if tab=='trade'then CreateThread(startTrade);return end
-    if tab~='commands'then return end
-    CreateThread(function()if not opened then open(false)end;if opened then post({action='tab',tab=tab})end end)
+    if tab=='commands'then CreateThread(function()openWheel('orders')end)end
 end)
+RegisterNUICallback('wheel',function(_,cb)cb({ok=true});CreateThread(function()close();openWheel()end)end)
 AddEventHandler('bs:link:action',function(name)
     CreateThread(function()if name=='switch'then switchControl()elseif name=='revive'then reviveCompanion()elseif name=='gear'then openGear()
         elseif name=='squad'then local r=action('link:squadJoin');if r.ok then notify(L('link.squad_joined',{squad=r.label or ''}))end end end)
 end)
-RegisterNUICallback('factionJoin',function(_,cb)CreateThread(function()cb(action('link:factionJoin'));refresh()end)end)
-RegisterNUICallback('squadJoin',function(_,cb)CreateThread(function()cb(action('link:squadJoin'));refresh()end)end)
 RegisterNetEvent('bs:link:state',function(data)
     companion=data or nil;post({action='state',data=data,showHud=C.showHud})
     if not companion then lastCommand=nil end
@@ -233,8 +285,18 @@ local function threatFor(ped,order,me,cornered)
     if order.command=='target'then return nil end
     if alive(cornered)then return cornered end
     local at=GetEntityCoords(ped)
+    -- A hold order means hold. He still answers anything that comes to him, but only inside holdEngageRange
+    -- of the spot he was told to hold, measured from the spot and not from wherever the last fight left him.
+    -- Without this the picker treated 'wait' exactly like 'follow': any walker fighting you within 12 m of him
+    -- pulled him off his spot, and HasEntityBeenDamagedByEntity never expires, so the set only ever grew.
+    local hold=BSLinkMove.Stay[order.command]and order.stance~='aggressive'and BSLinkMove.Anchor()or nil
+    local holdRange=(SurvivorLink and SurvivorLink.holdEngageRange)or 8.0
+    local function reachable(enemy)
+        if not hold then return true end
+        return #(GetEntityCoords(enemy)-hold)<=holdRange
+    end
     -- Walkers that bite are evaded in defensive/hidden stance; anyone else who hurts it gets answered.
-    if alive(hurtBy)and GetGameTimer()-hurtAt<6000 and #(GetEntityCoords(hurtBy)-at)<40.0 then
+    if alive(hurtBy)and GetGameTimer()-hurtAt<6000 and #(GetEntityCoords(hurtBy)-at)<40.0 and reachable(hurtBy)then
         if order.stance=='aggressive'or not Entity(hurtBy).state.bsZombie then return hurtBy end
     end
     if order.stance=='hidden'then return nil end
@@ -243,7 +305,7 @@ local function threatFor(ped,order,me,cornered)
     for _,enemy in ipairs(GetGamePool('CPed'))do
         if enemy~=ped and enemy~=me and alive(enemy)and not IsPedAPlayer(enemy)then
             local d=#(GetEntityCoords(enemy)-at)
-            if d<range and(not bestD or d<bestD)then
+            if d<range and(not bestD or d<bestD)and reachable(enemy)then
                 local st=Entity(enemy).state
                 if not st.bsSurvivorLink then
                     local threat=st.bsZombie and not st.bsZombieDead and order.stance=='aggressive'
@@ -284,6 +346,10 @@ CreateThread(function()
                         local enemy=threatFor(ped,order,me,cornered)
                         if enemy then
                             if fighting~=enemy or(not IsPedInCombat(ped,enemy)and now-fightAt>1500)then
+                                -- Under a hold order he fights from the spot, so the combat task is not allowed
+                                -- to walk him to the enemy. issue() set this per stance; combat never did.
+                                SetPedCombatMovement(ped,BSLinkMove.Stay[order.command]and 0
+                                    or(order.stance=='aggressive'and 2 or 1))
                                 FreezeEntityPosition(ped,false);TaskCombatPed(ped,enemy,0,16)
                                 fighting,fightAt=enemy,now
                             end
@@ -293,7 +359,7 @@ CreateThread(function()
                             if fighting then fighting=nil;lastIssued=0 end
                             if lastIssued==0 then issue(ped,order);lastIssued=now
                             elseif BSLinkMove.Following[order.command]and not IsPedInAnyVehicle(ped,false)then BSLinkMove.FollowTick(ped,me);delay=250
-                            elseif BSLinkMove.Stay[order.command]then BSLinkMove.Hold(ped,order.command);delay=400 end
+                            elseif BSLinkMove.Stay[order.command]then BSLinkMove.Hold(ped,order.command,order.revision or 0);delay=400 end
                         end
                     end
                 end
@@ -323,12 +389,22 @@ AddEventHandler('gameEventTriggered',function(name,args)
         if zid then local hit,bone=GetPedLastDamageBone(victim);TriggerServerEvent('bs:link:hit',zid,hit and bone==31086)end
     end
 end)
+local decayAt=0
 CreateThread(function()
     while true do
         Wait(1000)
         if companion and companion.life.status=='alive'then
             local ped=entity(companion.net)
             if ped then
+                -- HasEntityBeenDamagedByEntity is sticky until something clears it, so without this the threat
+                -- picker treats every walker that ever touched you or him as a live threat for the rest of the
+                -- session. hurtBy/hurtAt already carries the real 6 s recency, so the flags can be dropped.
+                -- Only these two peds: bs_zombies reads the same flag on walker peds and clears it itself.
+                if GetGameTimer()-decayAt>5000 then
+                    decayAt=GetGameTimer()
+                    ClearEntityLastDamageEntity(PlayerPedId())
+                    if NetworkHasControlOfEntity(ped)then ClearEntityLastDamageEntity(ped)end
+                end
                 TriggerServerEvent('bs:link:vitals',companion.net,GetEntityHealth(ped))
                 local at=GetEntityCoords(ped);local count=0
                 for _,z in ipairs(GetGamePool('CPed'))do
@@ -344,7 +420,7 @@ end)
 
 local function offerRescue(bag,key,value)
     if value~=true or bag~=('player:'..GetPlayerServerId(PlayerId()))or not companion or companion.life.status~='alive'then return end
-    notify('Your other survivor can help. Open Survivor Link (L) to switch.')
+    notify(L('link.rescue_hint'))
 end
 AddStateBagChangeHandler('bsDowned',nil,offerRescue)
 AddStateBagChangeHandler('bsDead',nil,offerRescue)

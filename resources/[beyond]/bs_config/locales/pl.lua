@@ -741,7 +741,7 @@ return {
     ['cfg.x.rc.bl_saved'] = 'Zapisano czarną listę',
     ['cfg.x.rc.xyzh'] = 'X / Y / Z / kierunek',
     ['cfg.t.convoys_enabled'] = 'Konwoje włączone',
-    ['cfg.t.allow_convoy_events_to_start_scheduled_and_admin_off_by_default'] = 'Zezwala na uruchamianie konwojów (harmonogram i admin). Domyślnie wyłączone.',
+    ['cfg.t.allow_convoy_events_to_start_scheduled_and_admin_off_by_default_scheduled_convoys_need_this_and_convoy_scheduled_both_on'] = 'Zezwala na uruchamianie konwojów (harmonogram i admin). Domyślnie wyłączone. Konwoje z harmonogramu wymagają włączenia tego ORAZ „convoy: zaplanowane”.',
     ['cfg.t.headshot_only'] = 'Tylko strzały w głowę',
     ['cfg.t.guns_kill_only_by_headshot_body_shots_stop_at_the_hp_floor_melee_ignores_this'] = 'Broń palna zabija tylko strzałem w głowę; strzały w ciało zatrzymują się na minimalnym poziomie zdrowia. Walka wręcz to ignoruje.',
     ['cfg.t.zombie_health_x'] = 'Zdrowie zombie x',

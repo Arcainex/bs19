@@ -5,14 +5,14 @@
 <script src="nui://bs_ui/html/shared/window.js?v=20261015"></script>
 <script src="nui://bs_ui/html/js/i18n.js"></script>
 <link rel="stylesheet" href="nui://bs_ui/html/css/fonts.css">
-<link rel="stylesheet" href="style.css?v=20261027">
+<link rel="stylesheet" href="style.css?v=20261219">
 <title>Building</title>
 </head>
 <body>
 <!-- Build wheel -->
 <div id="wheel" class="hidden">
     <div class="wheel-wrap">
-        <svg id="ring" viewBox="-200 -200 400 400"></svg>
+        <svg id="ring" viewBox="-310 -310 620 620"></svg>
         <div class="hub">
             <div class="eyebrow" data-i18n="ui.eyebrow">FACTION BASE</div>
             <div id="hubTitle" class="hub-title"></div>
@@ -42,12 +42,14 @@
             <button id="catClose" class="x">&times;</button>
         </header>
         <div class="cat-search"><input id="catSearch" type="text" autocomplete="off" spellcheck="false" data-i18n-attr="placeholder:ui.search"></div>
+        <div class="cat-keys"><b>↑ ↓</b> browse <b>ENTER</b> place <b>ESC</b> close</div>
         <div id="catTabs" class="cat-tabs"></div>
         <div id="catList" class="cat-list"></div>
     </div>
     <div id="catInfo" class="cat-info hidden">
         <div class="eyebrow" id="ciCat"></div>
         <h2 id="ciName"></h2>
+        <div id="ciPreview" class="ci-preview hidden"></div>
         <div id="ciTier" class="tier-row"></div>
         <p id="ciBlurb" class="muted"></p>
         <div class="ci-hp"><span data-i18n="ui.health">Health</span> <b id="ciHp"></b></div>
@@ -61,6 +63,7 @@
 <div id="hint" class="hidden">
     <div class="hint-title"><span id="hintTitle"></span> <span id="hintTier" class="tier-chip"></span></div>
     <div class="hint-state" id="hintState"></div>
+    <div class="hint-pay hidden" id="hintPay"><span id="hintPayText"></span><span id="hintPaySum" class="pay-sum"></span></div>
     <ul class="cost hint-cost" id="hintCost"></ul>
     <div class="keys" id="hintKeys"></div>
 </div>
@@ -152,6 +155,6 @@
     </div>
 </div>
 
-<script src="app.js?v=20261025a"></script>
+<script src="app.js?v=20261219wheel"></script>
 </body>
 </html>

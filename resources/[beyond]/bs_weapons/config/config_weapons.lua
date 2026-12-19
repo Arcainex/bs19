@@ -210,16 +210,17 @@ Weapons.Effects = {
 -- Animation for working on a weapon: a candidate list in preference order
 -- A dict can load without containing the clip
 Weapons.Anims = {
-    { dict = 'weapons@rifle@lo@',                clip = 'reload_low', flag = 49 },
-    { dict = 'weapons@pistol@pistol_str@',       clip = 'reload_aim', flag = 49 },
-    { dict = 'anim@weapons@sniper@sniper_rifle@', clip = 'reload_low', flag = 49 },
-    { dict = 'reload@rifle',                     clip = 'reload',     flag = 49 },
-    -- Last resort: a clip known to work, so something always plays.
-    { dict = 'anim@heists@ornate_bank@grab_cash_heels', clip = 'grab', flag = 49 },
+    { dict = 'weapons@rifle@lo@carbine_str',                clip = 'reload_aim', flag = 49 },
+    { dict = 'weapons@pistol@pistol_str',       clip = 'reload_aim', flag = 49 },
+    { dict = 'weapons@rifle@lo@sniper_heavy_str', clip = 'reload_aim', flag = 49 },
+    { dict = 'weapons@rifle@lo@pump_str',                     clip = 'reload_aim',     flag = 49 },
+    -- No grab-cash last resort any more: it swung the gun out to the side on reloads.
+    -- If nothing resolves the action still runs, just without a clip.
+
 }
 
 --- Back-compatibility: anything still reading Weapons.Anim gets the fallback.
-Weapons.Anim = { dict = 'anim@heists@ornate_bank@grab_cash_heels', clip = 'grab', flag = 49 }
+Weapons.Anim = { dict = 'weapons@rifle@lo@sniper_heavy_str', clip = 'reload_aim', flag = 49 }
 
 -- Inspect animation. Cosmetic only.
 Weapons.Inspect = {
@@ -230,10 +231,19 @@ Weapons.Inspect = {
 }
 
 -- Shift + R: check the magazine. The count appears part way through the gesture.
--- GTA has no magazine-inspect clip, so anims is a candidate list probed in order; the last entry is known to work
+-- GTA has no clip of a ped looking INTO a magazine - that animation does not exist in the base game.
+-- The nearest honest thing is the weapon's own reload clip: it strips the magazine, brings it in to the
+-- chest and seats it again. Played slower it reads as a deliberate check instead of a reload, and because
+-- those clips are authored with a gun in the hands the weapon stays posed - which is what the old generic
+-- clips (a key-fob click, a clipboard idle) got wrong: they drove the arms with no weapon in the clip, so
+-- the gun floated. Candidates are tried in order and the first dict that exists here is used; a candidate
+-- with `groups` is only tried for those weapon groups, and one with no `groups` is the catch-all.
 Weapons.MagCheck = {
     -- How long the whole gesture runs, in ms.
-    time = 2200,
+    time = 2600,
+
+    -- Clip playback rate. Below 1.0 slows the reload down into a look-at-it.
+    speed = 0.65,
 
     -- Fraction of the gesture at which the magazine is visible and the readout appears.
     look = 0.45,
@@ -247,12 +257,19 @@ Weapons.MagCheck = {
     notifyTime = 3000,
 
     anims = {
-        -- Hand comes up, thumb works at something, eyes follow it down.
-        { dict = 'anim@mp_player_intmenu@key_fob@', clip = 'fob_click', flag = 48 },
-        -- Looking down at something held in front of the chest.
-        { dict = 'amb@world_human_clipboard@male@idle_a', clip = 'idle_c', flag = 48 },
-        -- Known-good last resort: the clip the wheel's inspect already plays.
-        { dict = 'anim@mp_fm_event@intro', clip = 'intro', flag = 48 },
+        -- Rifles, SMGs and machine guns: magazine out, in to the body, back in.
+        { dict = 'weapons@rifle@lo@carbine_str', clip = 'reload_aim', flag = 48,
+          groups = { 'GROUP_RIFLE', 'GROUP_SMG', 'GROUP_MG', 'GROUP_HEAVY' } },
+        { dict = 'weapons@rifle@lo@pump_str', clip = 'reload_aim', flag = 48,
+          groups = { 'GROUP_RIFLE', 'GROUP_SMG', 'GROUP_MG', 'GROUP_HEAVY', 'GROUP_SHOTGUN' } },
+        -- Long guns held low: also the closest thing a shotgun has.
+        { dict = 'weapons@rifle@lo@sniper_heavy_str', clip = 'reload_aim', flag = 48,
+          groups = { 'GROUP_SNIPER' } },
+        -- Handguns: the magazine comes out into the off hand in front of the chest.
+        { dict = 'weapons@pistol@pistol_str', clip = 'reload_aim', flag = 48,
+          groups = { 'GROUP_PISTOL', 'GROUP_STUNGUN' } },
+        -- Catch-all for anything the lists above miss.
+        { dict = 'weapons@rifle@lo@carbine_str', clip = 'reload_aim', flag = 48 },
     },
 }
 
@@ -304,14 +321,43 @@ Weapons.Preview = {
 Weapons.AttachmentSounds = 'gear'
 
 -- Experimental: left hand onto a fitted foregrip (third person), applied to every nearby player holding one.
--- ikPart is the SET_IK_TARGET arm index; offset is metres from the weapon's WAPGrip bone.
+-- ikPart is the SET_IK_TARGET arm index; offset is metres on top of whatever the grip resolves to.
+-- The target is resolved in this order: the fitted grip model's own position (a custom grip is one of our
+-- props, so wherever it was calibrated IS the grip), then the weapon's grip mount bone, then - only if
+-- both fail - a point worked out from the model's bounds at `handguard` along its length. The bounds
+-- guess used to sit at 0.64, which on a rifle is on the barrel: that is what put the hand on the AK's barrel.
 Weapons.GripPose = {
     enabled = true,
     ikPart = 3,
+
+    -- eIkTargetFlags on the SET_IK_TARGET call. 0 (the shipped value, unchanged) leaves the arm solver on
+    -- whatever IK tags the animation carries, so a hold clip that tags no left-arm IK can drop the request
+    -- and the hand never moves however right the target is. 16 = ITF_IK_TAG_MODE_ALLOW asks the solver to
+    -- run anyway, 8 = NORMAL, 32 = BLOCK. Do not guess: /gripprobe measures the hand for each value and
+    -- prints which one moves it. Set the one it names.
+    ikFlags = 0,
+
     offset = { x = 0.0, y = 0.0, z = -0.035 },
     blendIn = 0, blendOut = 150,
     distance = 40.0,
     skipSprint = true,
+
+    -- Weapon bones tried for the grip mount, in order. WAPGrip is where the game's own foregrip
+    -- component mounts (the custom grip catalogue uses the same bone).
+    bones = { 'WAPGrip', 'WAPGrip_2', 'WAPAFGrip' },
+
+    -- Last-resort bounds guess: fraction along the weapon's length, and height within its box.
+    handguard = 0.42,
+    height    = 0.25,
+
+    -- How often the nearby-holders list is rebuilt. A fit or a removal cuts the wait short.
+    rescanMs = 400,
+
+    -- Per weapon nudge in the weapon's own axes, metres. Tune the ones that look wrong; everything
+    -- else is left alone. Use /gripdebug in game to see the marker and which source was used.
+    perWeapon = {
+        -- ['WEAPON_ASSAULTRIFLE'] = { x = 0.0, y = 0.0, z = 0.0 },
+    },
 }
 
 -- Noise: what a muzzle device does

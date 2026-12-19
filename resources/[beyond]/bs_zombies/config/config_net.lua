@@ -93,6 +93,17 @@ Zombies.Net = {
     -- The cap must move by more than capHysteresis before walkers are shed, and the entity hard limit sheds at most once per entity census
     capHysteresis   = 4,
 
+    -- Never shed a walker a player is looking at (cl_net.lua reports it, sv_net.lua skips it)
+    -- The server has no camera: without these reports the shed only knows distance, and the farthest walker
+    -- inside a 260 m radius is very often one in plain view down a street or from a roof.
+    visReport       = true,    -- false goes back to distance-only shedding
+    visReportMs     = 1000,    -- how often each client names the walkers on its screen
+    visReportRange  = 400.0,   -- walkers further than this are not reported, whatever the frustum says
+    visReportMax    = 160,     -- most ids in one report (and most the server reads from one)
+    visGraceMs      = 2500,    -- a reported walker counts as visible this long (must exceed visReportMs)
+    shedDeferMaxMs  = 20000,   -- longest a shed can be held off for being visible; then it goes anyway
+    visIgnoreOnHardLimit = true, -- at the whole-server entity hard limit, shed regardless of who is watching
+
     debug           = false,  -- verbose server log lines
 }
 

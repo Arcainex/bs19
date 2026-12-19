@@ -69,12 +69,7 @@ local function onShot(ped, weapon, p, now)
     if now - lastShotAt > 600 then burst = 0.0 end
     lastShotAt = now
 
-    local handling
-    if GetResourceState('bs_inventory')=='started'then
-        local ok,value=pcall(function()return exports.bs_inventory:GetFirstPersonHandling()end)
-        if ok then handling=value end
-    end
-    local m = skillMult(handling) * (BSConfigGet and tonumber(BSConfigGet('Global.recoilMultiplier', 1.0)) or 1.0)
+    local m = skillMult(nil) * (BSConfigGet and tonumber(BSConfigGet('Global.recoilMultiplier', 1.0)) or 1.0)
     local climbCut, shakeCut = 0.0, 0.0
     if hasAny(ped, weapon, suppHashes) then climbCut = climbCut + cfg.suppressor.climb; shakeCut = shakeCut + cfg.suppressor.shake end
     if hasAny(ped, weapon, gripHashes) then climbCut = climbCut + cfg.grip.climb; shakeCut = shakeCut + cfg.grip.shake end

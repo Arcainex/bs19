@@ -104,12 +104,49 @@ function Registry.RemoveEntity(entity)
 end
 
 --- Adds options for a whole entity class: 'ped' | 'vehicle' | 'object'.
-function Registry.AddType(entityType, options)
-    Registry.types[entityType] = Registry.types[entityType] or {}
-    stamp(options, GetInvokingResource())
+local function addOptions(entityType, options, res)
+    local list = Registry.types[entityType] or {}
+    Registry.types[entityType] = list
+    stamp(options, res)
     for _, opt in ipairs(options or {}) do
-        Registry.types[entityType][#Registry.types[entityType] + 1] = opt
+        if type(opt) == 'table' then
+            if opt.owner == nil then opt.owner = res end
+            -- Two rows on one type with the same event, or the same label, offer the player the same
+            -- thing twice. bs_vehicles drifted into exactly that and nobody saw it until it was on
+            -- screen, so it is worth one console line here rather than a surprise in game.
+            for _, old in ipairs(list) do
+                local clash = (opt.event and old.event == opt.event and 'event')
+                    or (opt.labelKey and old.labelKey == opt.labelKey and 'label')
+                if clash then
+                    print(('^3[bs_interactions]^7 %s adds a %s to "%s" that %s already registered (%s)')
+                        :format(tostring(res or '?'), clash, tostring(entityType),
+                                tostring(old.owner or '?'), tostring(opt.event or opt.labelKey)))
+                    break
+                end
+            end
+            list[#list + 1] = opt
+        end
     end
+end
+
+function Registry.AddType(entityType, options)
+    addOptions(entityType, options, GetInvokingResource())
+end
+
+--- Drops every option the calling resource put on a type; pass a new set to swap them in one go.
+--- A resource whose feature can be switched off needs this. Without it the rows stayed for the
+--- rest of the session, which is how the car menu ended up carrying two sets of part actions.
+function Registry.RemoveType(entityType, options)
+    local res = GetInvokingResource()
+    local list = Registry.types[entityType]
+    if list and res and res ~= '' then
+        local keep = {}
+        for _, opt in ipairs(list) do
+            if opt.owner ~= res then keep[#keep + 1] = opt end
+        end
+        Registry.types[entityType] = keep
+    end
+    if options then addOptions(entityType, options, res) end
 end
 
 -- Resolution
@@ -118,7 +155,7 @@ local TYPE_NAME = { [1] = 'ped', [2] = 'vehicle', [3] = 'object' }
 
 -- Filters: functions do not survive an export boundary, so options from other resources describe conditions as data (strings, numbers) that are evaluated here. Example: filters = { onFoot = true, behind = true, maxDistance = 3.0 }. `canInteract` only works for options registered by bs_interactions itself.
 
---- @return boolean, string|nil  passes, and why not if it does not
+--- @return boolean passes
 local function passesFilters(f, entity, distance)
     if type(f) ~= 'table' then return true end
 
@@ -250,10 +287,15 @@ function Registry.Resolve(entity, coords, distance, checkZones)
 end
 
 -- Zones, centred on the player: resolved separately so a dropped item is found by standing near it even when
-function Registry.ResolveZones(coords)
+--- @param sight fun(coords: vector3, radius: number): boolean|nil
+---   Optional line-of-sight test for the zone's sphere. cl_target.lua passes one so a furniture
+---   search point behind a wall is not offered on distance alone (release row 142); without it
+---   the behaviour is distance only, as before.
+function Registry.ResolveZones(coords, sight)
     local out = {}
     for _, zone in pairs(Registry.zones) do
-        if #(coords - zone.coords) <= zone.radius then
+        if #(coords - zone.coords) <= zone.radius
+           and (not sight or sight(zone.coords, zone.radius)) then
             for _, opt in ipairs(zone.options or {}) do out[#out + 1] = opt end
         end
     end
@@ -266,3 +308,5 @@ exports('RemoveZone', Registry.RemoveZone)
 exports('AddEntity', Registry.AddEntity)
 exports('RemoveEntity', Registry.RemoveEntity)
 exports('AddType', Registry.AddType)
+exports('RemoveType', Registry.RemoveType)
+exports('ReplaceType', Registry.RemoveType)

@@ -1,6 +1,6 @@
 local inspecting,applying=false,false
 local inspectingWeapon,studioWeapon,serial
-local cachedCosmetics,cachedStickers
+local cachedCosmetics
 local previousHudHidden=false
 local generation=0
 
@@ -11,11 +11,11 @@ end
 local function close()
     if not inspecting then return end
     inspecting=false;generation=generation+1;applying=false
-    Weapons.PreviewCosmetic(nil);Weapons.PreviewStickers(nil)
+    Weapons.PreviewCosmetic(nil)
     if Weapons.PreviewPaint then Weapons.PreviewPaint(nil)end
     Weapons.CloseStudio()
     inspectingWeapon=nil;studioWeapon=nil;serial=nil
-    cachedCosmetics=nil;cachedStickers=nil
+    cachedCosmetics=nil
     SetNuiFocus(false,false);SendNUIMessage({action='close'})
     TriggerEvent('bs:ui:closed','weaponWorkshop')
     if GetResourceState('bs_ui')=='started'then
@@ -30,7 +30,6 @@ local function refresh()
     local state=request('weapons:state',weapon)
     local profile=request('weapons:profile',weapon)
     local cosmetics=request('weapons:cosmeticState',weapon)
-    local stickers=request('weapons:stickerState',weapon)
     local paintState=Weapons.Paint and Weapons.Paint.enabled and request('weapons:paintState',weapon)or {ok=false}
     local paintParts=paintState.ok and paintState.enabled and Weapons.PaintParts and Weapons.PaintParts(weapon)or {}
     if not inspecting or token~=generation then return end
@@ -38,10 +37,9 @@ local function refresh()
         TriggerEvent('bs:ui:notify',{type='warn',message=state.error or profile.error or 'Weapon data unavailable.'})
         close();return
     end
-    if Weapons.StickerAtlas and stickers.designs then Weapons.StickerAtlas.Update(stickers.designs)end
     local tintOptions=Weapons.StudioTintOptions and Weapons.StudioTintOptions(weapon)or nil
     if tintOptions and (type(profile.tint)~='number'or profile.tint<0 or profile.tint>=#tintOptions)then profile.tint=0 end
-    serial=profile.serial;cachedCosmetics=cosmetics;cachedStickers=stickers
+    serial=profile.serial;cachedCosmetics=cosmetics
     for _,option in ipairs(cosmetics.options or {})do
         local part=Weapons.Cosmetics.parts[option.id]
         if part then
@@ -58,7 +56,7 @@ local function refresh()
         studioWeapon=weapon
     else Weapons.SetStudioTint(profile.tint,true)end
     SendNUIMessage({action='show',weapon=state.label or (Weapons.PrettyWeapon and Weapons.PrettyWeapon(weapon))or weapon,profile=profile,
-        cosmetics=cosmetics,stickers=stickers,tintOptions=tintOptions,options={},ammo=GetAmmoInPedWeapon(PlayerPedId(),hash),
+        cosmetics=cosmetics,tintOptions=tintOptions,options={},ammo=GetAmmoInPedWeapon(PlayerPedId(),hash),
         magazine=GetWeaponClipSize(hash),damage=math.floor(GetWeaponDamage(hash,0)+.5),
         backdrops={list=Weapons.StudioBackdrops and Weapons.StudioBackdrops()or {},current=Weapons.StudioBackdropId and Weapons.StudioBackdropId()or nil},
         paint={enabled=paintState.ok==true and paintState.enabled==true,parts=paintParts,data=paintState.paint,
@@ -120,11 +118,6 @@ callback('cosmeticPreview',function(data)
     data.weapon=inspectingWeapon
     return {ok=Weapons.PreviewCosmetic(data)}
 end)
-callback('stickerPreview',function(data)
-    if data.undo then Weapons.PreviewStickers(nil);return {ok=true}end
-    if not owns(data,cachedStickers)then return {ok=false,error='Stickers are unavailable for this weapon.'}end
-    return {ok=Weapons.PreviewStickers(data.entries,inspectingWeapon,serial)}
-end)
 callback('gizmoState',function(data)
     if not owns(data,cachedCosmetics)or not Weapons.ValidCosmeticTransform(data.transform)then return {ok=false}end
     local result=Weapons.StudioGizmo(data.transform,data.mode)
@@ -161,43 +154,6 @@ callback('cosmeticMuzzle',function(data)
     local transform=Weapons.StudioMuzzle()
     return {ok=transform~=nil,transform=transform,error=not transform and 'No muzzle anchor is available.'or nil}
 end)
-callback('stickerPlace',function(data)
-    if not owns(data,cachedStickers)then return {ok=false}end
-    local entries=Weapons.ValidStickers(inspectingWeapon,data.entries)
-    local index=tonumber(data.index);local entry=index and entries and entries[index]
-    local x,y=tonumber(data.x),tonumber(data.y)
-    if not entry or not finite(x)or not finite(y)or x<0 or x>1 or y<0 or y>1 then return {ok=false}end
-    local plane,point,best
-    for id,candidate in pairs(Weapons.Stickers.surfaces[inspectingWeapon])do
-        candidate=Weapons.ResolveStickerPlane and Weapons.ResolveStickerPlane(candidate)or candidate
-        if not Weapons.StudioSurfaceFacing or Weapons.StudioSurfaceFacing(candidate)then
-            local hit=Weapons.StudioPlanePoint(x,y,candidate)
-            if hit then
-                -- Whole-weapon faces: the real extent of the model; hand planes: their own -1..1.
-                local eu=candidate.extentU and candidate.extentU/candidate.halfWidth or 1
-                local ev=candidate.extentV and candidate.extentV/candidate.halfHeight or 1
-                local miss=(math.max(0,math.abs(hit.u)-eu)/eu)^2+(math.max(0,math.abs(hit.v)-ev)/ev)^2
-                -- Inside two faces at once (an edge): the one facing the camera most wins.
-                local facing=Weapons.StudioSurfaceFacingAmount and Weapons.StudioSurfaceFacingAmount(candidate)or 0
-                local score=miss*10-facing
-                if not best or score<best then best=score;plane=candidate;point=hit;point.miss=miss;point.eu=eu;point.ev=ev;entry.surface=id end
-            end
-        end
-    end
-    if not point or point.miss>1 then return {ok=false,error='Point at the weapon, or use Face surface for a closer view.'}end
-    local angle=math.rad(entry.rotation)
-    local extent=entry.size*.5*(math.abs(math.cos(angle))+math.abs(math.sin(angle)))
-    local umax=math.max(0,point.eu-extent/plane.halfWidth)
-    local vmax=math.max(0,point.ev-extent/plane.halfHeight)
-    entry.u=math.max(-umax,math.min(umax,point.u));entry.v=math.max(-vmax,math.min(vmax,point.v))
-    return {ok=Weapons.PreviewStickers(entries,inspectingWeapon,serial),entries=entries}
-end)
-callback('stickerFocus',function(data)
-    if not owns(data,cachedStickers)then return {ok=false}end
-    local plane=Weapons.Stickers.surfaces[inspectingWeapon]and Weapons.Stickers.surfaces[inspectingWeapon][data.surface]
-    plane=Weapons.ResolveStickerPlane and Weapons.ResolveStickerPlane(plane)or plane
-    return {ok=plane and Weapons.FaceStickerSurface(plane)or false}
-end)
 callback('applyWorkshop',function(data)
     if applying or data.serial~=serial then return {ok=false,error='The selected weapon has changed.'}end
     applying=true
@@ -214,7 +170,7 @@ callback('applyWorkshop',function(data)
     if result.ok and inspecting and generation==token then
         local tint=result.metadata and result.metadata.tint or data.tint
         if type(SetPedWeaponTintIndex)=='function'and type(tint)=='number'then SetPedWeaponTintIndex(PlayerPedId(),GetHashKey(inspectingWeapon),tint)end
-        Weapons.PreviewCosmetic(nil);Weapons.PreviewStickers(nil);refresh()
+        Weapons.PreviewCosmetic(nil);refresh()
     end
     return result
 end)

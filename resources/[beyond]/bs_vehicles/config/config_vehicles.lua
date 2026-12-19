@@ -32,6 +32,7 @@ Vehicles.Settings = {
     tempFixSuccessChance = 0.40,
     -- How far above the part's own fail line a successful patch lands
     tempFixMargin        = 14,
+    tempFixDuration      = 900, -- seconds before a field patch wears off (15 minutes)
     -- Free. Add costs here if you want them.
     tempFixCost          = {},
     -- Seconds before the same part on the same car can be temp-fixed again.
@@ -381,4 +382,111 @@ Vehicles.Lockpick = {
     breakChance = 0.5,
     -- Skill level treated as max for the curves above.
     maxLevel = 20,
+}
+
+-- Tow rope: use the item to hold it, then press E while looking at each end.
+-- Reuse the item to put it away; untie an attached rope from the existing interaction.
+Vehicles.TowRope = {
+    enabled         = true,
+    item            = 'tow_rope',
+    -- The item is spent when a rope is tied and handed back to whoever unties it. A snapped rope is lost.
+    consume         = true,
+    returnOnDetach  = true,
+    maxLength       = 12.0,     -- metres of rope
+    minLength       = 3.0,      -- shortest rope, however close the two ends are
+    slack           = 1.0,      -- extra length over the distance at the moment of tying
+    breakDistance   = 22.0,     -- the rope snaps when the two ends are further apart than this
+    attachRange     = 4.0,      -- how close the player must be to an end
+    originSlack     = 6.0,      -- allowance for long vehicles (positions are measured at the vehicle centre)
+    maxPerPlayer    = 2,
+    maxPerEntity    = 2,
+    allowObjects    = true,     -- networked props as well as vehicles
+    heldModel       = 'prop_ld_rope_t', -- local coil in the right hand while tying
+    anyoneCanDetach = true,     -- false: only the player who tied it
+    pendingTimeout  = 60000,    -- ms to tie the second end
+    hookHeight      = 0.45,     -- metres above the bottom of the vehicle
+    ropeType        = 4,
+    checkInterval   = 1000,     -- ms between server checks
+}
+
+-- Inspection, field repairs and the workshop hoist (server: the "Repairs" section at the end of sv_parts.lua,
+
+-- A field repair is quick and risky: cheap supplies, a capped result, a clear expiry and a chance of giving way early.
+-- The workshop is slow and solid: a hoist, a toolbox and proper parts, and the result is permanent.
+Vehicles.Repairs = {
+    -- Extends the condition dossier and the roadside patch that already exist, so it is on by default.
+    enabled     = true,
+    inspectTime = 4500,     -- ms of looking at the car before the dossier opens
+    inspectKeep = 120,      -- seconds the same car opens straight away after an inspection
+    range       = 4.5,      -- metres from the vehicle for any repair
+    cancelMove  = 1.5,      -- metres walked that abort a repair
+
+    -- What the game's own damage numbers read as. GTA engine/body/tank health run 1000 (new) down to below 0.
+    faults = {
+        engineSmoke = 400,  -- engine block below this smokes and loses power
+        engineDead  = 100,  -- at or below this it barely runs
+        bodyDented  = 850,
+        bodyWrecked = 400,
+        tankLeak    = 900,  -- below this the tank leaks fuel (cl_fuel.lua)
+    },
+
+    field = {
+        enabled    = true,
+        time       = 9000,  -- ms per field repair
+        cap        = 60,    -- a field repair never brings a wearing part above this (%)
+        gain       = 30,    -- points it adds, up to the cap
+        minutes    = 30,    -- how long until it gives way on its own
+        failChance = 0.06,  -- chance per check, while the vehicle is driven, that it gives way early
+        checkEvery = 90,    -- seconds of driving between those checks
+        cooldown   = 60,    -- seconds before the same thing on the same car can be field-repaired again
+        engineHp   = 450,   -- engine block after a field repair (smoke stops above faults.engineSmoke)
+        tankHp     = 920,   -- fuel tank after it is sealed (leaks below faults.tankLeak)
+        -- What each field repair uses. Any one carried `anyKit` can stand in for a whole list.
+        anyKit = 'repair_kit',
+        kits = {
+            engine       = { { item = 'duct_tape', amount = 2 }, { item = 'scrap_metal', amount = 2 } },
+            radiator     = { { item = 'duct_tape', amount = 2 }, { item = 'cloth', amount = 1 } },
+            brakes       = { { item = 'scrap_metal', amount = 2 }, { item = 'cloth', amount = 1 } },
+            tyres        = { { item = 'rubber', amount = 2 }, { item = 'glue', amount = 1 } },
+            transmission = { { item = 'scrap_metal', amount = 2 }, { item = 'duct_tape', amount = 1 } },
+            wheel        = { { item = 'rubber', amount = 1 }, { item = 'glue', amount = 1 } },     -- plug one burst tyre
+            enginehp     = { { item = 'duct_tape', amount = 1 }, { item = 'scrap_metal', amount = 3 } },
+            tank         = { { item = 'duct_tape', amount = 1 }, { item = 'glue', amount = 1 } },
+        },
+    },
+}
+
+-- Workshops: fixed bays with a hoist. A new system, so off until switched on in F1.
+-- Park on a bay, get out, and raise the car from the dossier. On the hoist, with a toolbox, the car gets full repairs:
+-- bodywork, engine block, fuel tank, wheels (a lost wheel too) and, with fullRepairOnHoist, the part repairs.
+Vehicles.Workshop = {
+    enabled = false,
+    tool    = 'toolbox',    -- carried, never used up
+    -- With the workshop on, the full part repair (Repair in the dossier and the G wheel) only works on a hoist.
+    -- The rough fix and field repairs stay possible anywhere.
+    fullRepairOnHoist = true,
+    lift      = 1.7,        -- metres the car is raised
+    raiseMs   = 4000,       -- ms to go up or down
+    bayRadius = 3.5,        -- how close to the bay centre the car must stand
+    workRange = 7.0,        -- how close to the bay the mechanic must stand
+    marker    = true,       -- draw the bay on the ground within 30 m
+    blips     = true,
+    blipSprite = 446,
+    -- Optional local prop drawn at each bay (any vehicle-lift model streamed on the server). false: marker only.
+    prop      = false,
+    jobs = {
+        body     = { time = 20000, cost = { { item = 'scrap_metal', amount = 8 }, { item = 'duct_tape', amount = 1 } } },
+        enginehp = { time = 25000, cost = { { item = 'engine_part', amount = 1 }, { item = 'scrap_metal', amount = 2 } } },
+        tank     = { time = 15000, cost = { { item = 'scrap_metal', amount = 3 }, { item = 'glue', amount = 1 } } },
+        wheel    = { time = 10000, cost = { { item = 'tyre', amount = 1 } } },
+    },
+    allTimeMult = 0.8,      -- doing everything in one go saves this much of the summed time
+    -- Bays. x, y, z is the middle of the spot the car stands on. /bs_workshop_here prints a new row.
+    bays = {
+        { id = 'burton',  label = 'LS Customs, Burton',        x = -337.4,  y = -136.9,  z = 39.0 },
+        { id = 'lamesa',  label = 'LS Customs, La Mesa',       x = 731.8,   y = -1088.8, z = 22.2 },
+        { id = 'harmony', label = 'LS Customs, Route 68',      x = 1174.9,  y = 2640.1,  z = 37.8 },
+        { id = 'paleto',  label = "Beeker's Garage, Paleto",   x = 110.8,   y = 6626.5,  z = 31.8 },
+        { id = 'airport', label = 'LS Customs, LSIA',          x = -1155.0, y = -2007.0, z = 13.2 },
+    },
 }

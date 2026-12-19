@@ -374,7 +374,7 @@ return {
     ['admin.lk_am_nor'] = 'AMMO: NORMAL',
     ['admin.lk_am_free'] = 'AMMO: FREE FIRE',
     ['admin.lk_debug'] = 'DEBUG',
-    ['admin.lk_reset'] = 'RESET AI',
+    ['admin.lk_reset'] = 'RESET FOLLOW',
     ['admin.lk_reset_hint'] = 'clears tasks, back to follow',
     ['admin.lk_dump'] = 'DUMP STATE TO F8',
     ['admin.lk_overlay'] = 'DEBUG OVERLAY (TOGGLE)',

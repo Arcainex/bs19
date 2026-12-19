@@ -136,7 +136,7 @@ CreateThread(function()
     Wait(1500)
     -- Siphon fuel from parked cars (Fuel Runner).
     exports.bs_interactions:AddType('vehicle', {
-        { labelKey = 'opt.siphon', label = 'Siphon fuel', icon = 'hand', distance = 3.0, event = 'bs:jobs:siphon', filters = { onFoot = true, playerStateTrue = 'bsJ_siphon' } },
+        { labelKey = 'opt.siphon', label = 'Siphon fuel', icon = 'hand', distance = 3.0, event = 'bs:jobs:siphon', filters = { onFoot = true, maxDistance = 3.2, playerStateTrue = 'bsJ_siphon' } },
     })
 end)
 

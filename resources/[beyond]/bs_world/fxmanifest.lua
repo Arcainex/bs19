@@ -19,6 +19,7 @@ client_scripts {
     'client/cl_population.lua',
     'client/cl_blackout.lua',
     'client/cl_time.lua',
+    'client/cl_grade.lua',
 }
 
 server_scripts {
@@ -30,3 +31,11 @@ dependencies { 'bs_core' }
 
 -- live overrides from the F1 config console (bs_config); after the config files
 shared_script '@bs_config/shared/apply.lua'
+
+-- apocalypse grade (client/cl_grade.lua); read on connect only
+files { 'data/apoc_timecycle.xml' }
+data_file 'TIMECYCLEMOD_FILE' 'data/apoc_timecycle.xml'
+
+-- translations (bs_core), strings in locales/<lang>.lua
+shared_script '@bs_core/shared/sh_locale.lua'
+files { 'locales/*.lua' }

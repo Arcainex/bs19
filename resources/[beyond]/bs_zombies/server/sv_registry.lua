@@ -887,7 +887,14 @@ CreateThread(function()
 
             if #withinDespawn == 0 then
                 -- Nobody can see it
-                if not record.event then removeZombie(id, 'far') end
+                local protected = false
+                if record.ent and DoesEntityExist(record.ent) then
+                    local state = Entity(record.ent).state
+                    local released = tonumber(state.bsTowReleasedAt) or 0
+                    protected = state.bsTowRope == true
+                        or (released > 0 and GetGameTimer() - released < 300000)
+                end
+                if not record.event and not protected then removeZombie(id, 'far') end
             else
                 assignHost(record, withinHost)
             end
@@ -1294,8 +1301,10 @@ local function applyHit(src, id, record, damage, headshot, weapon, noReward)
     if record.ent and ZNet and ZNet.MirrorHp then pcall(ZNet.MirrorHp, record) end
 
     if record.hp > 0 then
-        -- Everyone sees the hit, and everything nearby turns toward it.
-        TriggerClientEvent('bs:z:hurt', -1, id, record.hp, src)
+        -- Everyone sees the hit, and everything nearby turns toward it. The last flag says it was melee
+        -- (cl_attack cancels a bite windup on it).
+        local w = weaponByHash[tostring(weapon)]
+        TriggerClientEvent('bs:z:hurt', -1, id, record.hp, src, (w and w.melee) == true)
         return
     end
 
@@ -1480,23 +1489,57 @@ local function takedownEligible(src, record, live, sped, x, y)
     return true
 end
 
-RegisterNetEvent('bs:z:takedownStart', function(id)
+-- Finisher (phase 2b): only a staggered walker or one at low health; bare hands only if allowed
+local UNARMED_HASH = GetHashKey('WEAPON_UNARMED')
+local function finisherEligible(src, record, sped)
+    local M = Zombies.Melee or {}
+    if M.finisherFists == false and sped and GetSelectedPedWeapon(sped) == UNARMED_HASH then return false, 'fists not allowed' end
+    if M.finisherNeedsOpening == false then return true end
+    if (record.staggerUntil or 0) > GetGameTimer() then return true end
+    local hp, mhp = tonumber(record.hp), tonumber(record.maxHp)
+    if hp and mhp and mhp > 0 and hp / mhp <= (tonumber(M.finisherLowHealth) or 0.35) then return true end
+    return false, 'not staggered or hurt'
+end
+
+-- Shared with sv_takedown.lua (automatic takedowns, owner forward, stomp)
+Registry.ApplyHit = function(...) return applyHit(...) end
+Registry.TakedownCheck = takedownCheck
+Registry.TakedownEligible = takedownEligible
+Registry.FinisherEligible = finisherEligible
+Registry.RefuseTakedown = refuseTakedown
+--- A takedown or finisher this player started on this walker and the server accepted
+function Registry.TakedownPending(src, id)
+    local p = takedownPending[src]
+    return p ~= nil and p.id == id and p.untilAt >= GetGameTimer()
+end
+
+-- kind: nil (ALT menu takedown) or 'finisher'
+RegisterNetEvent('bs:z:takedownStart', function(id, kind)
     local src = source
     id = tonumber(id)
-    if not Zombies.Execute.enabled then return end
-    local record, live, sped, x, y = takedownCheck(src, id, 'execution')
+    local finisher = kind == 'finisher'
+    if finisher and not (Zombies.Finisher and Zombies.Finisher.enabled) then return end
+    if not finisher and not Zombies.Execute.enabled then return end
+    local record, live, sped, x, y = takedownCheck(src, id, finisher and 'finisher' or 'execution')
     if not record then
         refuseTakedown(src, id, live)
         TriggerClientEvent('bs:z:takedownRefused', src, id)
         return
     end
-    local ok, why = takedownEligible(src, record, live, sped, x, y)
+    if not finisher and (Zombies.Melee or {}).takedownMenu == false then
+        refuseTakedown(src, id, 'menu takedowns off')
+        TriggerClientEvent('bs:z:takedownRefused', src, id)
+        return
+    end
+    local ok, why
+    if finisher then ok, why = finisherEligible(src, record, sped)
+    else ok, why = takedownEligible(src, record, live, sped, x, y) end
     if not ok then
         refuseTakedown(src, id, why)
         TriggerClientEvent('bs:z:takedownRefused', src, id)
         return
     end
-    takedownPending[src] = { id = id, untilAt = GetGameTimer() + 4000 }
+    takedownPending[src] = { id = id, untilAt = GetGameTimer() + 4000, finisher = finisher }
 end)
 
 -- A fighting hit staggered or floored this walker: it can be taken down for a few seconds
@@ -1513,19 +1556,30 @@ RegisterNetEvent('bs:z:staggered', function(id)
     record.staggerUntil = GetGameTimer() + (Zombies.Execute.staggerWindow or 3000)
 end)
 
-RegisterNetEvent('bs:z:hit', function(id, damage, headshot, weapon)
+-- token: an automatic takedown's token (sv_takedown.lua). wantDbg: the client has /zmeleedebug on.
+RegisterNetEvent('bs:z:hit', function(id, damage, headshot, weapon, token, wantDbg)
     local src = source
     id = tonumber(id)
+    local what = weapon == 'finisher' and 'finisher' or 'takedown'
+    local function refuse(why, tell)
+        refuseTakedown(src, id, why)
+        if tell then TriggerClientEvent('bs:z:takedownRefused', src, id) end
+        if wantDbg == true then TriggerClientEvent('bs:z:takedownDbg', src, id, what, 'refused: ' .. tostring(why)) end
+    end
     -- Only takedowns and finishers still send this. Guns/melee use bs:z:dmg.
     local finisher = weapon == 'finisher' and Zombies.Finisher and Zombies.Finisher.enabled
     if weapon ~= 'execution' and not finisher then return end
-    if weapon == 'execution' and not Zombies.Execute.enabled then return refuseTakedown(src, id, 'disabled') end
-    if GetGameTimer() < (executionGate[src] or 0) then return refuseTakedown(src, id, 'cooldown') end
+
+    -- Automatic takedown: the server already decided this walker dies (the killing blow); this is the blow landing
+    if weapon == 'execution' and token ~= nil and ZTakedown and ZTakedown.Land(src, id, token, wantDbg == true) then return end
+
+    if weapon == 'execution' and not Zombies.Execute.enabled then return refuse('disabled', true) end
+    if GetGameTimer() < (executionGate[src] or 0) then return refuse('cooldown', true) end
 
     Registry.hitStats.received = Registry.hitStats.received + 1
 
     local record, live, sped, x, y = takedownCheck(src, id, finisher and 'finisher' or 'execution')
-    if not record then return refuseTakedown(src, id, live) end
+    if not record then return refuse(live, true) end
 
     if record.nodeId then
         Registry.hitStats.withNode = Registry.hitStats.withNode + 1
@@ -1533,23 +1587,26 @@ RegisterNetEvent('bs:z:hit', function(id, damage, headshot, weapon)
         Registry.hitStats.withoutNode = Registry.hitStats.withoutNode + 1
     end
 
-    if not finisher then
-        local p = takedownPending[src]
-        if not (p and p.id == id and p.untilAt >= GetGameTimer()) then
-            -- No start on record (older client): judge it now
-            local ok, why = takedownEligible(src, record, live, sped, x, y)
-            if not ok then return refuseTakedown(src, id, why) end
-        end
-        takedownPending[src] = nil
+    local p = takedownPending[src]
+    local started = p and p.id == id and p.untilAt >= GetGameTimer() and (p.finisher == true) == (finisher == true)
+    if not started then
+        -- No start on record (older client): judge it now
+        local ok, why
+        if finisher then ok, why = finisherEligible(src, record, sped)
+        elseif (Zombies.Melee or {}).takedownMenu == false then ok, why = false, 'menu takedowns off'
+        else ok, why = takedownEligible(src, record, live, sped, x, y) end
+        if not ok then return refuse(why, true) end
     end
+    takedownPending[src] = nil
 
     executionGate[src] = GetGameTimer() + (finisher and (Zombies.Finisher.cooldown or 1500) or (Zombies.Execute.cooldown or 1200)) - 100
     if (tonumber(damage) or 0) <= 0 then
         Registry.hitStats.zeroDamage = Registry.hitStats.zeroDamage + 1
-        return refuseTakedown(src, id, 'zero damage')
+        return refuse('zero damage', true)
     end
 
     -- A valid takedown is a kill: exact hp, so the shared death path sees zero (loot, XP, death ack)
+    if wantDbg == true then TriggerClientEvent('bs:z:takedownDbg', src, id, what, 'ok kill') end
     applyHit(src, id, record, math.max(1, record.hp or 1), true, tostring(weapon))
 end)
 
@@ -1603,6 +1660,50 @@ local function progressionMult(src)
     t = t ^ (P.curve or 1.0)
     return (P.min or 0.6) + ((P.max or 1.2) - (P.min or 0.6)) * t
 end
+
+-- Melee hits-to-kill (Zombies.Melee). Weapon class from the config map; unlisted melee weapons count as blunt.
+local function meleeClass(name)
+    local M = Zombies.Melee or {}
+    local cls = M.classes and M.classes[name]
+    if cls == 'blade' or cls == 'blunt' or cls == 'fists' then return cls end
+    return name == 'WEAPON_UNARMED' and 'fists' or 'blunt'
+end
+Registry.MeleeClass = meleeClass
+
+-- Perk (bs_skills meleeDamage effect) and class (bs_core meleeDamageMult) as one bonus, -cap..cap
+local function meleeBonus(src)
+    local M = Zombies.Melee or {}
+    local perk, classMult = 0, 1.0
+    if GetResourceState('bs_skills') == 'started' then
+        local ok, v = pcall(function() return exports.bs_skills:PerkEffect(src, 'meleeDamage') end)
+        if ok then perk = tonumber(v) or 0 end
+    end
+    local ok, sum = pcall(function() return exports.bs_core:GetPlayerSummary(src) end)
+    if ok and type(sum) == 'table' and type(sum.stats) == 'table' then
+        classMult = tonumber(sum.stats.meleeDamageMult) or 1.0
+    end
+    local cap = math.max(0, tonumber(M.bonusCap) or 0.35)
+    local bonus = perk * (tonumber(M.perkStrength) or 1.0) + (classMult - 1.0) * (tonumber(M.classStrength) or 1.0)
+    return math.max(-cap, math.min(cap, bonus)), perk, classMult
+end
+
+-- Damage one melee hit does to this record. Returns damage, effective hits, class.
+local function meleeHitDamage(src, record, name, headshot)
+    local M = Zombies.Melee or {}
+    local cls = meleeClass(name)
+    local hits = tonumber((M.weaponHits or {})[name]) or tonumber((M.classHits or {})[cls]) or 3
+    local bonus = meleeBonus(src)
+    local eff = math.max(tonumber((M.minHits or {})[cls]) or 1, hits * (1.0 - bonus))
+    local types = Zombies.Types or {}
+    local def = types[record.typeId or 'walker'] or types.walker or {}
+    local base = tonumber((types.walker or {}).health) or 220
+    local ratio = math.max(0.05, (tonumber(def.health) or base) / math.max(1, base))
+    eff = eff * ratio ^ math.max(0, tonumber(M.toughScaling) or 0.5)
+    local per = (record.maxHp or 220) / math.max(0.01, eff)
+    if headshot then per = per * math.max(0.1, tonumber(M.headMult) or 1.5) end
+    return math.max(1, math.ceil(per - 0.0001)), eff, cls
+end
+Registry.MeleeHitDamage = meleeHitDamage
 
 RegisterNetEvent('bs:z:dmg', function(id, region, headshotFlag, weapon, dist)
     local src = source
@@ -1703,14 +1804,18 @@ RegisterNetEvent('bs:z:dmg', function(id, region, headshotFlag, weapon, dist)
         base = base * ((Zombies.Settings and Zombies.Settings.meleeDamageScale) or 1.0)
     end
 
-    -- Freeflow melee: hits-to-kill per weapon (blades 1, blunt 2-4, fists 5+). Finishers still kill through the execution path.
-    local C = Zombies.Combat
-    local hitsToKill = entry and entry.melee and C and C.enabled and C.meleeHits and C.meleeHits[entry.name or '']
-    if hitsToKill then
-        local per = math.ceil((record.maxHp or 220) / math.max(1, hitsToKill))
-        if headshot then per = math.ceil(per * (C.meleeHeadMult or 1.5)) end
+    -- Melee hits-to-kill per weapon class (blades 1, blunt 2-4, fists 5+), Zombies.Melee. Finishers still kill through the execution path.
+    local M = Zombies.Melee
+    if entry and entry.melee and M and M.hitsToKill ~= false then
+        -- An automatic takedown is already playing on this walker: its death is decided, the blow lands with it
+        if ZTakedown and ZTakedown.Pending(id) then return audit(id, src, 'refused', 'takedown pending', nil, nil, region, weapon) end
+        local per = meleeHitDamage(src, record, entry.name or '', headshot)
         local damage = math.min(record.hp or 0, per)
         headshot = headshot and damage >= (record.hp or 0)
+        -- A killing blow may play a paired takedown instead of the normal death (sv_takedown.lua decides)
+        if damage > 0 and damage >= (record.hp or 0) and ZTakedown and ZTakedown.TryAuto(src, id, record, weapon) then
+            return audit(id, src, 'ok', 'melee kill -> takedown', 0, record.hp, region, weapon)
+        end
         if damage > 0 then
             local hpBefore = record.hp or 0
             audit(id, src, 'ok', 'melee', damage, hpBefore - damage, region, weapon)
@@ -2001,6 +2106,21 @@ exports('AnyNear', function(x, y, z, radius)
     for _, record in pairs(Registry.zombies) do
         local dx, dy, dz = record.x - x, record.y - y, record.z - z
         if (dx * dx + dy * dy + dz * dz) <= (radius * radius) then return true end
+    end
+    return false
+end)
+
+-- Same, but only walkers that are hunting, grabbing or attacking (COMBAT_STATES). bs_pause uses it for Character select.
+exports('HuntingNear', function(x, y, z, radius)
+    x, y, z = tonumber(x), tonumber(y), tonumber(z)
+    if not x or not y or not z then return false end
+    radius = tonumber(radius) or 30.0
+    local r2 = radius * radius
+    for _, record in pairs(Registry.zombies) do
+        if COMBAT_STATES[record.state] then
+            local dx, dy, dz = record.x - x, record.y - y, record.z - z
+            if (dx * dx + dy * dy + dz * dz) <= r2 then return true end
+        end
     end
     return false
 end)
@@ -2459,6 +2579,15 @@ local function zkillOne(src, id)
     end
     return true
 end
+
+-- /zmeleedebug: staff toggle for the melee contact overlay (cl_melee.lua)
+RegisterCommand('zmeleedebug', function(src)
+    if src == 0 or not zkillStaff(src) then return end
+    -- Server-side lines that have no client request to ride on (automatic takedown verdicts, sv_takedown.lua)
+    Registry.meleeDebug = Registry.meleeDebug or {}
+    Registry.meleeDebug[src] = not Registry.meleeDebug[src] or nil
+    TriggerClientEvent('bs:z:meleeDebug', src)
+end, false)
 
 RegisterCommand('zkill', function(src, args)
     if not zkillStaff(src) then return end

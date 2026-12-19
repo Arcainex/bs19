@@ -58,6 +58,21 @@ end
 -- Preferences owned by other resources, shown in the Settings tab next to bs_ui's HUD values.
 local function started(res) return GetResourceState(res) == 'started' end
 
+-- Carter's Inventory: a second layout of the same bag (design by Carter). Chosen per player, kept in this client's KVP like the hotbar and camera options.
+local CARTER_KVP = 'bs_inv_view'
+local function carterEnabled() return Inventory.Carter ~= nil and Inventory.Carter.enabled ~= false end
+local function inventoryView()
+    if not carterEnabled() then return 'legacy' end
+    local saved = GetResourceKvpString(CARTER_KVP)
+    if saved == 'carter' or saved == 'legacy' then return saved end
+    return Inventory.Carter.defaultView == 'carter' and 'carter' or 'legacy'
+end
+-- nil keeps the legacy portrait framing in cl_pedcam.lua untouched
+local function cameraPreset()
+    if inventoryView() ~= 'carter' then return nil end
+    return Inventory.Carter.camera
+end
+
 -- Container labels sent as 'loc:<key>' are resolved in the player's language here.
 local function ctLabel(l)
     if type(l) == 'string' and l:sub(1, 4) == 'loc:' then return L(l:sub(5)) end
@@ -166,15 +181,6 @@ local extraSettings = {
         get = function() if started('bs_radio') then local ok, r = pcall(function() return exports.bs_radio:GetVolume() end); if ok then return r end end end,
         set = function(v) if started('bs_radio') then pcall(function() exports.bs_radio:SetVolume(tonumber(v)) end) end end,
     },
-    fpsEnabled = { get=function()return exports[GetCurrentResourceName()]:GetFirstPersonSettings().fpsEnabled end, set=function(v)exports[GetCurrentResourceName()]:SetFirstPersonSetting('fpsEnabled',v)end },
-    fpsFov = { get=function()return exports[GetCurrentResourceName()]:GetFirstPersonSettings().fpsFov end, set=function(v)exports[GetCurrentResourceName()]:SetFirstPersonSetting('fpsFov',v)end },
-    fpsBob = { get=function()return exports[GetCurrentResourceName()]:GetFirstPersonSettings().fpsBob end, set=function(v)exports[GetCurrentResourceName()]:SetFirstPersonSetting('fpsBob',v)end },
-    fpsCrosshair = { get=function()return exports[GetCurrentResourceName()]:GetFirstPersonSettings().fpsCrosshair end, set=function(v)exports[GetCurrentResourceName()]:SetFirstPersonSetting('fpsCrosshair',v)end },
-    fpsSide = { get=function()return exports[GetCurrentResourceName()]:GetFirstPersonSettings().fpsSide end, set=function(v)exports[GetCurrentResourceName()]:SetFirstPersonSetting('fpsSide',v)end },
-    fpsForward = { get=function()return exports[GetCurrentResourceName()]:GetFirstPersonSettings().fpsForward end, set=function(v)exports[GetCurrentResourceName()]:SetFirstPersonSetting('fpsForward',v)end },
-    fpsHeight = { get=function()return exports[GetCurrentResourceName()]:GetFirstPersonSettings().fpsHeight end, set=function(v)exports[GetCurrentResourceName()]:SetFirstPersonSetting('fpsHeight',v)end },
-    fpsAimZoom = { get=function()return exports[GetCurrentResourceName()]:GetFirstPersonSettings().fpsAimZoom end, set=function(v)exports[GetCurrentResourceName()]:SetFirstPersonSetting('fpsAimZoom',v)end },
-    fpsAvailable = { get=function()return exports[GetCurrentResourceName()]:GetFirstPersonSettings().fpsAvailable end, set=function(v)exports[GetCurrentResourceName()]:SetFirstPersonSetting('fpsAvailable',v)end },
     camSmooth = {
         get = function() return exports[GetCurrentResourceName()]:GetCameraSettings().camSmooth end,
         set = function(v) exports[GetCurrentResourceName()]:SetCameraSetting('camSmooth', v) end,
@@ -198,6 +204,19 @@ local extraSettings = {
     camChase = {
         get = function() return exports[GetCurrentResourceName()]:GetCameraSettings().camChase end,
         set = function(v) exports[GetCurrentResourceName()]:SetCameraSetting('camChase', v) end,
+    },
+    -- 'legacy' or 'carter'. Switching while the bag is open reframes the portrait camera.
+    invView = {
+        get = function() return inventoryView() end,
+        set = function(v)
+            if v ~= 'carter' and v ~= 'legacy' then return end
+            if v == 'carter' and not carterEnabled() then return end
+            SetResourceKvp(CARTER_KVP, v)
+            if open and portraitReady and not tradeOnly and BSInvPedCam and BSInvPedCam.active then
+                pcall(BSInvPedCam.Destroy)
+                pcall(BSInvPedCam.Start, BSInvSubject and BSInvSubjectPed() or nil, cameraPreset())
+            end
+        end,
     },
     -- read only: lets the page lock the VIP HUD styles and palettes (open when the VIP system is off)
     hudVip = {
@@ -264,6 +283,27 @@ local function openInventory(tab,subjectResult)
         player = data.player,
         trade = tradeState,
         grid = data.grid,
+        organise = {
+            stack = not Inventory.Organise or Inventory.Organise.stackButton ~= false,
+            tidy  = not Inventory.Organise or Inventory.Organise.tidyButton ~= false,
+        },
+        -- Carter's Inventory: whether it may be picked, which layout this player uses, item art and the place name in its header.
+        carter = (function()
+            local cfg = Inventory.Carter or {}
+            local place
+            if cfg.showLocation ~= false then
+                local at = GetEntityCoords(PlayerPedId())
+                local zone = GetNameOfZone(at.x, at.y, at.z)
+                place = zone and GetLabelText(zone) or nil
+                if place == 'NULL' then place = nil end
+            end
+            return {
+                enabled = carterEnabled(),
+                view = inventoryView(),
+                art = cfg.itemArt or {},
+                location = place,
+            }
+        end)(),
         settings = collectSettings(),
         -- HUD styles and menu palettes (with swatches), owned by bs_ui
         choices = (function()
@@ -389,7 +429,7 @@ RegisterNUICallback('inventoryReady', function(data, cb)
             CreateThread(function()
                 -- snapshots first (behind the page's cover), then the portrait camera
                 local function startCam()
-                    if open and openToken == token and BSInvPedCam then pcall(BSInvPedCam.Start,BSInvSubject and BSInvSubjectPed()or nil) end
+                    if open and openToken == token and BSInvPedCam then pcall(BSInvPedCam.Start,BSInvSubject and BSInvSubjectPed()or nil,cameraPreset()) end
                 end
                 if BSInvBody then
                     pcall(BSInvBody.Snapshot)
@@ -804,6 +844,16 @@ RegisterNUICallback('move', function(data, cb)
     end)
 end)
 
+-- STACK / TIDY buttons: the server plans and applies both, then pushes one update.
+for _, action in ipairs({ 'stack', 'tidy' }) do
+    RegisterNUICallback(action, function(_, cb)
+        if BSInvSubject then return cb({ ok = false }) end
+        CreateThread(function()
+            cb(BSB.Await('inventory:' .. action, 8000) or { ok = false })
+        end)
+    end)
+end
+
 -- Open the pack on your back into the container panel. The slot is not trusted; the server checks it.
 RegisterNUICallback('openBag', function(data, cb)
     CreateThread(function()
@@ -980,7 +1030,7 @@ end)
 -- Pack look picker and hide toggle in the bag screen.
 RegisterNUICallback('packLook', function(data, cb)
     CreateThread(function()
-        cb(BSB.Await('inventory:packLook', 8000, data.look, data.hidden) or { ok = false })
+        cb(BSB.Await('inventory:packLook', 8000, data.look, data.hidden, data.bagId) or { ok = false })
     end)
 end)
 

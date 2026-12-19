@@ -162,8 +162,98 @@ local function testOne(ped, dict, clip, set, dur)
     return verdict, playing, frames, tpose, moved
 end
 
+-- /pkcliptest (no arguments, or 'all'): walks every dict/clip the parkour config can ask for and reports
+-- which ones do not exist on this build, which move owns each one, and what every move will really do.
+-- Nothing is played, so it is safe to run anywhere.
+local function auditAll()
+    local seen, rows = {}, {}
+    local function add(kind, dict, clip)
+        if type(dict) ~= 'string' or type(clip) ~= 'string' then return nil end
+        local key = dict .. '/' .. clip
+        local row = seen[key]
+        if row then
+            if not row.kinds:find(kind, 1, true) then row.kinds = row.kinds .. ',' .. kind end
+            return row
+        end
+        row = { kind = kind, kinds = kind, dict = dict, clip = clip, key = key }
+        seen[key] = row
+        rows[#rows + 1] = row
+        return row
+    end
+    for kind, list in pairs(Parkour.Anims or {}) do
+        for _, a in ipairs(list) do add(kind, a.dict, a.clip) end
+    end
+    -- Optional packs are listed even when they are not installed: an absent pack is not a fault, but
+    -- hiding its rows is what made "8 dictionary problems" impossible to place against a move.
+    for _, pack in ipairs(Parkour.CustomAnims or {}) do
+        local have = PK.PackAvailable(pack)
+        for kind, clip in pairs(pack.clips or {}) do
+            local row = add('custom:' .. kind, pack.dict, clip)
+            if row and not have then row.optionalPack = true end
+        end
+        if not have then
+            print(('^3[pkcliptest] optional pack %s is not installed; the moves that list it fall back to the stock clips^7')
+                :format(tostring(pack.dict)))
+        end
+    end
+    for _, set in ipairs(PK3.DebugSets()) do
+        for _, a in ipairs(set.cands) do add(set.move or set.id, a.dict, a.clip) end
+    end
+    for key in pairs(Parkour.Pk3.Standalone or {}) do
+        local d, c = key:match('^(.-)/(.+)$')
+        add('standalone', d, c)
+    end
+    for key in pairs(Parkour.ClipOffsets or {}) do
+        local d, c = key:match('^(.-)/(.+)$')
+        add('measured', d, c)
+    end
+    table.sort(rows, function(a, b) return a.key < b.key end)
+    local bad, miss, opt = 0, 0, 0
+    print('^3[pkcliptest] parkour clip set on this build^7')
+    for _, r in ipairs(rows) do
+        local exists = DoesAnimDictExist(r.dict)
+        local loaded = exists and PK.LoadDict(r.dict) or false
+        local dur = loaded and GetAnimDuration(r.dict, r.clip) or 0.0
+        local note
+        if not exists and r.optionalPack then note = '^3optional pack not installed^7' opt = opt + 1
+        elseif not exists then note = '^1dict missing^7' miss = miss + 1
+        elseif not loaded then note = '^1dict will not load^7' miss = miss + 1
+        elseif dur <= 0.0 then note = '^1clip not in dict^7' bad = bad + 1
+        else
+            local flag = PK3.FlagFor({ dict = r.dict, clip = r.clip })
+            note = ('^2ok %.2fs^7 %s'):format(dur, PK3.bad[r.key] and '^1banned this session^7'
+                or flag ~= nil and ('^2standalone flag ' .. tostring(flag) .. '^7') or 'task clips only')
+        end
+        print(('  %-34s %-28s %-22s %s'):format(r.dict, r.clip, r.kinds, note))
+    end
+    print(('^3[pkcliptest] %d clips, %d missing clip names, %d dict problems, %d rows from optional packs that are not installed^7')
+        :format(#rows, bad, miss, opt))
+    print('^3[pkcliptest] "task clips only" is normal: those are played by GTA\'s own climb. Run^7')
+    print('^3              /pkcliptest <dict> <clip> on one to see if it is safe to play on its own.^7')
+
+    -- What every configured move will really do. This is the line that was missing: a clip row on its own
+    -- never said whether the move it belongs to still works, or had quietly become GTA's own climb.
+    print('^3[pkcliptest] what each move does on this build^7')
+    local kinds = {}
+    for k in pairs(Parkour.Moves or {}) do kinds[#kinds + 1] = k end
+    table.sort(kinds)
+    local dead = 0
+    for _, k in ipairs(kinds) do
+        local how, why = PK3.Plan(k)
+        local colour = '^2'
+        if how == 'none' or how == 'dead' then colour, dead = '^1', dead + 1
+        elseif how == 'native' or how == 'off' then colour = '^3' end
+        print(('  %-10s %s%-7s %s^7'):format(k, colour, how, why))
+    end
+    if dead > 0 then
+        print(('^1[pkcliptest] %d move(s) above cannot play anything. Switch them off in Parkour.Moves or give them a clip.^7'):format(dead))
+    end
+    TriggerEvent('bs:ui:notify', { type = 'info', message = L('pk.clipcheck_done'), duration = 3000 })
+end
+
 RegisterNetEvent('bs:parkour:cliptest', function(dict, clip)
-    if type(dict) ~= 'string' or type(clip) ~= 'string' then return print('usage: /pkcliptest <dict> <clip>') end
+    if dict == nil or dict == 'all' then return CreateThread(auditAll) end
+    if type(dict) ~= 'string' or type(clip) ~= 'string' then return print('usage: /pkcliptest [<dict> <clip>]') end
     CreateThread(function()
         if PK.busy then return print('^3[pkcliptest] finish the current move first^7') end
         if not PK.LoadDict(dict) then return print(('^1[pkcliptest] dict %s does not load^7'):format(dict)) end

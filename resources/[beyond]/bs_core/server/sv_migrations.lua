@@ -60,6 +60,8 @@ M.files = {
     '036_backpack_tiers.sql',
     -- Wasteland Pass: seasons, progress, owed rewards, pass cars (bs_pass).
     '037_pass.sql',
+    -- Custom vehicle stats (bs_core stats API).
+    '038_vehicle_stats.sql',
     -- Tutorial: faction pick, chapters seen, one-time rewards, first mission (bs_tutorial).
     '038_tutorial.sql',
     '039_tutorial_flags.sql',
@@ -76,6 +78,12 @@ M.files = {
     -- Faction emblems on the registry row, safezone banner poles (bs_factions).
     '047_faction_emblems.sql',
     '048_backpack_refresh.sql',
+    -- Weapon condition / magazine state for guns held with no inventory item behind them (bs_weapons).
+    '049_weapon_itemless.sql',
+    -- K9 companion: one dog per character, its health, status and re-adopt cooldown (bs_k9 also self-creates).
+    '050_k9.sql',
+    -- Inactive perks: a perk for a parkour move that is switched off is kept, set inactive and refunded once (bs_skills).
+    '051_perk_inactive.sql',
 }
 
 local function ensureTrackingTable()

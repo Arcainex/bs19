@@ -741,7 +741,7 @@ return {
     ['cfg.x.rc.bl_saved'] = 'Kara liste kaydedildi',
     ['cfg.x.rc.xyzh'] = 'X / Y / Z / yön',
     ['cfg.t.convoys_enabled'] = 'Konvoylar açık',
-    ['cfg.t.allow_convoy_events_to_start_scheduled_and_admin_off_by_default'] = 'Konvoy olaylarının başlamasına izin verir (zamanlanmış ve yönetici). Varsayılan olarak kapalı.',
+    ['cfg.t.allow_convoy_events_to_start_scheduled_and_admin_off_by_default_scheduled_convoys_need_this_and_convoy_scheduled_both_on'] = 'Konvoy olaylarının başlamasına izin verir (zamanlanmış ve yönetici). Varsayılan olarak kapalı. Zamanlanmış konvoylar için bu VE "convoy: zamanlanmış" açık olmalı.',
     ['cfg.t.headshot_only'] = 'Yalnızca kafa vuruşu',
     ['cfg.t.guns_kill_only_by_headshot_body_shots_stop_at_the_hp_floor_melee_ignores_this'] = 'Ateşli silahlar yalnızca kafadan vurunca öldürür; gövde atışları can tabanında durur. Yakın dövüş bundan etkilenmez.',
     ['cfg.t.zombie_health_x'] = 'Zombi canı x',

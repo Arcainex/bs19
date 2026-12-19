@@ -45,8 +45,22 @@ end
 local ANKLE_TO_SOLE = 0.09
 local HEAD_BONE_TO_CROWN = 0.13
 
+local lastSpan = nil
+
 local function bodySpan(ped, fallbackZ)
     if not ped or not DoesEntityExist(ped) then
+        return fallbackZ, fallbackZ + 1.78
+    end
+
+    -- Walk to swap: while the picked survivor is walking in or turning (or is away from the mark), frame the mark
+    -- with the last measured body instead of a body that is moving, so the camera holds still and the survivor
+    -- walks into the shot. Measuring a walking body made the shot bob with the head and jump to the new height
+    -- 0.6 m before the mark; the new height now eases in once the survivor stands (see smoothSpan).
+    local s = Multichar.Scene.ped
+    local at = GetEntityCoords(ped)
+    local dx, dy = at.x - s.x, at.y - s.y
+    if dx * dx + dy * dy > 0.36 or (Lineup and Lineup.Moving(ped)) then
+        if lastSpan and math.abs(lastSpan[1] - fallbackZ) < 3.0 then return lastSpan[1], lastSpan[2] end
         return fallbackZ, fallbackZ + 1.78
     end
 
@@ -60,7 +74,7 @@ local function bodySpan(ped, fallbackZ)
 
         -- A person is 1.2m to 2.4m tall. Anything else is a skeleton that has not loaded; framing on it would put the camera in a wall.
         local span = headZ - footZ
-        if span > 1.2 and span < 2.4 then return footZ, headZ end
+        if span > 1.2 and span < 2.4 then lastSpan = { footZ, headZ }; return footZ, headZ end
     end
 
     return fallbackZ, fallbackZ + 1.78
@@ -83,6 +97,20 @@ local function easeLeft()
     return motion.from * k * k * k
 end
 
+-- The framed body eases toward a new height (a taller or shorter survivor arriving, a pose settling) instead of
+-- jumping. Only while the camera runs every frame; otherwise, and for big jumps (a rebuild), it is taken at once.
+local shownSpan = nil
+local function smoothSpan(footZ, headZ)
+    if not motionOn() or not shownSpan or math.abs(shownSpan[1] - footZ) > 1.0 then
+        shownSpan = { footZ, headZ }
+        return footZ, headZ
+    end
+    local k = math.min(1.0, GetFrameTime() * 4.0)
+    shownSpan[1] = shownSpan[1] + (footZ - shownSpan[1]) * k
+    shownSpan[2] = shownSpan[2] + (headZ - shownSpan[2]) * k
+    return shownSpan[1], shownSpan[2]
+end
+
 local function applyCam()
     if not Scene.cam then return end
 
@@ -91,7 +119,7 @@ local function applyCam()
     -- Uses the configured x/y, not GetEntityCoords(Scene.ped): if the ped is missing for a frame it returns 0,0,0
     local s = Multichar.Scene.ped
 
-    local footZ, headZ = bodySpan(Scene.ped, s.z)
+    local footZ, headZ = smoothSpan(bodySpan(Scene.ped, s.z))
     local height = headZ - footZ
 
     -- The camera does not orbit. It sits at a fixed spot due south and the ped turns, so the character always faces the viewer.
@@ -179,6 +207,8 @@ end, false)
 -- Heading 180 is due south, so at rotation 0 the ped faces the camera.
 local function applyPedHeading()
     if not Scene.ped or not DoesEntityExist(Scene.ped) then return end
+    -- A survivor walking in turns to the front heading (rotation included) when it arrives, see cl_lineup.lua.
+    if Lineup and Lineup.Moving(Scene.ped) then return end
     SetEntityHeading(Scene.ped, ((Multichar.Scene.ped.h or 180.0) + Scene.rotation) % 360.0)
 end
 
@@ -220,8 +250,9 @@ function Scene.Prestream()
         local hash = GetHashKey(modelFor(gender))
         if IsModelInCdimage(hash) then RequestModel(hash) end
     end
-    local idle = Multichar.Settings.idleAnim
-    if idle and idle.dict then RequestAnimDict(idle.dict) end
+    for _, idle in ipairs({ Multichar.Settings.idleAnim, Multichar.Settings.idleAnimFemale }) do
+        if idle and idle.dict then RequestAnimDict(idle.dict) end
+    end
 end
 
 -- Undoes Prestream when the scene is never built (bucket refused, selector closed).
@@ -327,16 +358,27 @@ local HANDS_UP = {
     { dict = 'missminuteman_1ig_2', clip = 'handsup_base' },
 }
 
+-- Female bodies get the female idle when one is configured.
+local function idleFor(ped)
+    local S = Multichar.Settings
+    if S.idleAnimFemale and DoesEntityExist(ped) and not IsPedMale(ped) then return S.idleAnimFemale end
+    return S.idleAnim
+end
+
 -- Never holds up the preview: when the dictionary is not in memory yet the pose starts once it arrives.
 local function playIdle(ped)
-    local anim = Multichar.Settings.idleAnim
+    local anim = idleFor(ped)
     if not anim or not anim.dict then return end
+    -- The idle really plays since the 19 Dec clip fix: never over a lineup survivor's own pose.
+    if Lineup and Lineup.Owns(ped) then return end
     if HasAnimDictLoaded(anim.dict) then
         TaskPlayAnim(ped, anim.dict, anim.clip, 2.0, 2.0, -1, 1, 0, false, false, false)
         return
     end
     CreateThread(function()
-        if loadAnim(anim.dict) and DoesEntityExist(ped) and Scene.ped == ped and not Scene.handsUp then
+        -- A survivor in the lineup stands in their own pose; a late idle must not replace it.
+        if loadAnim(anim.dict) and DoesEntityExist(ped) and Scene.ped == ped and not Scene.handsUp
+           and not (Lineup and Lineup.Owns(ped)) then
             TaskPlayAnim(ped, anim.dict, anim.clip, 2.0, 2.0, -1, 1, 0, false, false, false)
         end
     end)
@@ -494,6 +536,16 @@ local function stripPed(ped)
 end
 
 Scene.StripPed = stripPed
+
+-- Walk to swap hands the front mark to another survivor's ped: it becomes the preview ped (camera, lights,
+-- watchdog, creator) without being rebuilt or re-dressed.
+function Scene.SetCurrent(ped, character)
+    if not ped or not DoesEntityExist(ped) or type(character) ~= 'table' then return end
+    Scene.ped = ped
+    Scene.gender = character.gender or 'male'
+    lastGender = Scene.gender
+    lastCharacter = character
+end
 
 -- Dresses the preview ped: face, clothes, and the weapon it last held.
 function Scene.Dress(character)
@@ -675,7 +727,16 @@ CreateThread(function()
         if Scene.active and Scene.ped and DoesEntityExist(Scene.ped) then
             Wait(0)
 
-            local at = GetEntityCoords(Scene.ped)
+            -- Lit at the front mark, not on the survivor: on a pick Scene.ped is the survivor still standing at the
+            -- back, and lights that followed it jumped there and travelled with the walk.
+            local st = Multichar.Scene.ped
+            local p = GetEntityCoords(Scene.ped)
+            local at = vector3(st.x, st.y, p.z)
+            if (p.x - st.x) ^ 2 + (p.y - st.y) ^ 2 > 0.36 or (Lineup and Lineup.Moving(Scene.ped)) then
+                at = vector3(st.x, st.y, Scene.lightZ or p.z)
+            else
+                Scene.lightZ = p.z
+            end
             local L = Multichar.Scene.lights or {}
 
             if L.enabled ~= false then

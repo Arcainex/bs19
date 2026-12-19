@@ -28,18 +28,7 @@ local function weaponName()
     return ok and tostring(hash) or 'unknown'
 end
 
--- Melee is one hit
-local GROUP_MELEE   = GetHashKey('GROUP_MELEE')
-local GROUP_UNARMED = GetHashKey('GROUP_UNARMED')
-
-local function meleeScale(weaponHash)
-    if not weaponHash or weaponHash == 0 then return nil end
-    local ok, group = pcall(GetWeapontypeGroup, weaponHash)
-    if not ok then return nil end
-    if group == GROUP_MELEE then return S.meleeDamageScale or 12.0 end
-    if group == GROUP_UNARMED then return S.unarmedDamageScale or 2.0 end
-    return nil
-end
+-- Melee damage is the server's (Zombies.Melee hits-to-kill in sv_registry.lua)
 
 -- Corpses
 
@@ -349,13 +338,24 @@ local function handleDeath(id, info, cachedEntry)
     entry.dying = true
     local ped = entry.ped
 
+    -- A paired takedown on this client is still playing the walker's clip: it ragdolls and kills the ped at the
+    -- end of the clip itself (cl_takedown_pair.lua), so the engine death collapse does not play over it
+    if (entry.pairHoldUntil or 0) > GetGameTimer() then
+        CreateThread(function()
+            while (entry.pairHoldUntil or 0) > GetGameTimer() do Wait(50) end
+            handleDeath(id, info, entry)
+        end)
+        return
+    end
+
     -- A dying walker's voice fades out over Zombies.Voices.deathFade (600ms) instead of being cut
     if Zombies.Silence then
         Zombies.Silence(id, (Zombies.Voices or {}).deathFade)
     end
 
     if DoesEntityExist(ped) then
-        Zombies.Growl(entry, 'death')
+        -- A takedown growled at its blow already
+        if not entry.deathGrowled then Zombies.Growl(entry, 'death') end
         if not NetworkGetEntityIsNetworked(ped) or NetworkHasControlOfEntity(ped) then
             -- already dead: no ClearPedTasks, no ragdoll on a corpse
             if not IsEntityDead(ped) then

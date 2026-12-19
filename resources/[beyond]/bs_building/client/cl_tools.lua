@@ -135,8 +135,11 @@ AddEventHandler('bs:building:act:upgrade', act(function(id)
     else say(done) end
 end))
 
+-- Demolish: the same hammer swing as building, then the server takes the piece down.
+-- Clip checked against the GTA dump: amb@world_human_hammering@male@base / base.
 AddEventHandler('bs:building:act:demolish', act(function(id)
-    if not work('build.demolishing', 3000, Building.EntityOf(id)) then return end
+    local ms = math.max(500, math.floor(tonumber(S.demolishMs) or 3000))
+    if not work('build.demolishing', ms, Building.EntityOf(id)) then return notify('warn', L('build.cancelled')) end
     local res = BSB.Await('build:demolish', 6000, id)
     say(res, 'build.demolished')
     if res and res.ok and (res.takings or 0) > 0 then notify('success', L('build.vend_collected', { amount = res.takings })) end

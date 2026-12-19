@@ -278,8 +278,8 @@ hr { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); }
 .chip__icon {
     display: inline-grid;
     place-items: center;
-    width: 1.1em; height: 1.1em;
-    opacity: 0.75;
+    width: 1.5em; height: 1.5em;
+    opacity: 1;
     flex: 0 0 auto;
 }
 

@@ -120,7 +120,7 @@ local function biteFromFront()
     local pos = GetEntityCoords(ped)
     local best, bestD = nil, 3.0
     for _, p in ipairs(GetGamePool('CPed')) do
-        if p ~= ped and not IsPedAPlayer(p) and not IsEntityDead(p) then
+        if p ~= ped and not IsPedAPlayer(p) and not IsEntityDead(p) and not Entity(p).state.bsViewmodel then
             local d = #(GetEntityCoords(p) - pos)
             if d < bestD then best, bestD = p, d end
         end

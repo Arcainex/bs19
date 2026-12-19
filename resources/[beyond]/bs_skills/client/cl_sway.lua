@@ -229,7 +229,7 @@ CreateThread(function()
             local mode   = cfg.mode or 'both'
 
             -- Crosshair first, outside the `stepMs` throttle: DrawRect only lasts one frame, so skipped frames make the reticle flicker.
-            if not LocalPlayer.state.bsFieldView and (mode == 'crosshair' or mode == 'both') then
+            if mode == 'crosshair' or mode == 'both' then
                 local amp = ((cfg.crosshair or {}).maxOffset or 0.011) * factor
                 drawCrosshair(ox * amp, oy * amp)
             end

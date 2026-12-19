@@ -1,0 +1,145 @@
+/* Carter's Inventory: MEDICAL tab (index.html markup, js/medical.js fills it). Restyle only, every rule under .carter.
+   Legacy palette variables point at the Carter tokens inside the tab; status colours stay meaningful
+   (red critical, amber warning, green treated / fine). */
+
+.carter .pane[data-pane="medical"] {
+    --amber: var(--c-red); --bone: var(--c-text); --dust: var(--c-dim); --good: var(--c-green); --danger: var(--c-red);
+    --line: var(--c-line); --line2: var(--c-line); --panel: var(--c-panel); --panel2: var(--c-panel-2); --mono: var(--c-font-mono);
+    --t-acc: 232, 72, 59; /* rgb of --c-red, for the legacy rgba() tints */
+    --t-deco: linear-gradient(transparent, transparent); --t-tex: linear-gradient(transparent, transparent);
+    color: var(--c-text); font-family: var(--c-font-body);
+}
+.carter .med { gap: var(--c-gap); }
+.carter .med .med__left, .carter .med .med__right { background: var(--c-panel); border: 1px solid var(--c-line); border-radius: var(--c-radius); }
+.carter .med .med__left { padding: 14px 16px; gap: 10px; }
+.carter .med .med__right { padding: 14px 16px; gap: 12px; scrollbar-color: var(--c-red) transparent; }
+.carter .med .med__right::-webkit-scrollbar-thumb, .carter .med .med__items::-webkit-scrollbar-thumb { background: var(--c-red); }
+.carter .med__off { color: var(--c-dim); font: 600 15px/1.3 var(--c-font-head); letter-spacing: .14em; text-transform: uppercase; }
+
+/* head */
+.carter .med .med__head { align-items: center; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--c-line); }
+.carter .med .med__title { font: 700 24px/1 var(--c-font-head); letter-spacing: .04em; text-transform: uppercase; color: var(--c-text); }
+.carter .med .med__title::before { content: ''; display: inline-block; width: 4px; height: .95em; margin-right: 10px; vertical-align: -.08em; background: var(--c-red); transform: skewX(-16deg); }
+.carter .med .med__who { font: 600 12px/1 var(--c-font-head); letter-spacing: .12em; text-transform: uppercase; }
+.carter .med .med__who:not(:empty) { flex: 0 0 auto; margin-left: auto; padding: 6px 10px; border: 1px solid var(--c-red); border-radius: var(--c-radius); background: var(--c-red-dim); color: var(--c-text); }
+.carter .med .med__back { padding: 6px 10px; border: 1px solid var(--c-line); border-radius: var(--c-radius); color: var(--c-text); font: 700 12px/1 var(--c-font-head); }
+.carter .med .med__back:hover { border-color: var(--c-text); }
+
+/* body monitor */
+.carter .med .med__monitor { font: 600 11px/1 var(--c-font-mono); letter-spacing: .12em; color: var(--c-dim); opacity: 1; }
+.carter .med .med__mtag::before { background: var(--c-green); }
+.carter .med .med__stage { border: 1px solid var(--c-line); border-radius: var(--c-radius);
+    background: radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, .06), transparent 70%), rgba(0, 0, 0, .3); }
+.carter .med .med__stage::before { background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .18) 0 1px, transparent 1px 3px); }
+.carter .med .med__stage::after { background: linear-gradient(180deg, transparent, rgba(255, 255, 255, .035), transparent); }
+.carter .med .med__gridline { stroke: rgba(255, 255, 255, .045); }
+.carter .med .med__axis path { stroke: rgba(255, 255, 255, .1); }
+.carter .med .med__svgtxt { fill: var(--c-dim); font-family: var(--c-font-head); font-size: 11px; }
+.carter .med .med__body [data-part] { fill: rgba(255, 255, 255, .06); fill-opacity: 1; stroke: var(--c-dim); stroke-opacity: .7; }
+.carter .med .med__body [data-part]:hover { fill: var(--c-red); fill-opacity: .16; stroke: var(--c-red); stroke-opacity: 1; }
+.carter .med .med__body [data-part][data-level="1"] { fill: var(--c-green); fill-opacity: .18; stroke: var(--c-green); stroke-opacity: 1; }
+.carter .med .med__body [data-part][data-level="2"] { fill: var(--c-amber); fill-opacity: .28; stroke: var(--c-amber); stroke-opacity: 1; }
+.carter .med .med__body [data-part][data-level="3"] { fill: var(--c-red); fill-opacity: .42; stroke: var(--c-red); stroke-opacity: 1; animation: carterMedPulse 1.6s ease-in-out infinite; }
+.carter .med .med__body [data-part][data-level="4"] { fill: var(--c-amber); fill-opacity: .1; stroke: var(--c-amber); stroke-opacity: .8; stroke-dasharray: 4 3; }
+.carter .med .med__body [data-part].is-sel { stroke: var(--c-text); stroke-opacity: 1; stroke-width: 2.4; filter: drop-shadow(0 0 4px rgba(255, 255, 255, .35)); }
+@keyframes carterMedPulse { 50% { fill-opacity: .18; } }
+.carter .med .med__detail path { stroke: rgba(255, 255, 255, .16); }
+.carter .med .med__mk text { fill: var(--c-bg); font-family: var(--c-font-mono); }
+.carter .med .med__mk--crit circle { fill: var(--c-red); stroke: var(--c-bg); }
+.carter .med .med__mk--warn circle { fill: var(--c-amber); stroke: var(--c-bg); }
+.carter .med .med__mk--ok circle { fill: var(--c-green); stroke: var(--c-bg); }
+.carter .med .med__mk-pain { stroke: var(--c-amber); }
+.carter .med .med__legend { gap: 6px 14px; font: 600 12px/1 var(--c-font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--c-dim); }
+.carter .med .med__lgdot { width: 15px; height: 15px; color: var(--c-bg); font-family: var(--c-font-mono); }
+.carter .med .med__lgdot--crit { background: var(--c-red); }
+.carter .med .med__lgdot--warn { background: var(--c-amber); }
+.carter .med .med__lgdot--ok { background: var(--c-green); }
+.carter .med .med__foot { padding-top: 10px; border-top: 1px solid var(--c-line); font: 600 12px/1 var(--c-font-head); letter-spacing: .12em; text-transform: uppercase; color: var(--c-dim); }
+
+/* readout boxes: stacked when the column is narrow so the long vital notes never run into the parts table */
+.carter .med .med__top { grid-template-columns: repeat(auto-fit, minmax(440px, 1fr)); gap: var(--c-gap); }
+.carter .med .med__box { padding: 10px 12px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(0, 0, 0, .22); }
+.carter .med .med__bhead { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--c-line); font: 700 17px/1 var(--c-font-head); letter-spacing: .06em; text-transform: uppercase; color: var(--c-text); }
+.carter .med .med__bhead::before { content: ''; display: inline-block; width: 4px; height: .95em; margin-right: 9px; vertical-align: -.08em; background: var(--c-red); transform: skewX(-16deg); }
+.carter .med .med__vitals { grid-template-columns: max-content max-content minmax(40px, 1fr) minmax(0, max-content); gap: 7px 12px; }
+.carter .med .med__vlabel { font: 600 13px/1 var(--c-font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--c-dim); }
+.carter .med .med__val { font: 700 13px/1 var(--c-font-mono); color: var(--c-text); }
+.carter .med .med__val small { font-size: 11px; color: var(--c-dim); }
+.carter .med .med__val--ok { color: var(--c-green); }
+.carter .med .med__val--warn { color: var(--c-amber); }
+.carter .med .med__val--crit { color: var(--c-red); }
+.carter .med .med__val--dim { color: var(--c-dim); }
+.carter .med .med__vsub { overflow: hidden; text-overflow: ellipsis; font: 600 11px/1 var(--c-font-head); letter-spacing: .06em; text-transform: uppercase; color: var(--c-dim); }
+.carter .med .med__track { height: 5px; background: rgba(255, 255, 255, .08); border-radius: var(--c-radius); }
+.carter .med .med__fill { background: var(--c-red); }
+.carter .med .med__fill--hp, .carter .med .med__fill--ok { background: var(--c-green); }
+.carter .med .med__fill--warn, .carter .med .med__fill--pain, .carter .med .med__fill--inf { background: var(--c-amber); }
+.carter .med .med__fill--masked { background: var(--c-amber); opacity: .4; }
+.carter .med .med__fill--crit { background: var(--c-red); }
+
+.carter .med .med__table { font-size: 12px; }
+.carter .med .med__table th { padding: 4px 6px; border-bottom: 1px solid var(--c-line); font: 600 12px/1 var(--c-font-head); letter-spacing: .1em; color: var(--c-dim); }
+.carter .med .med__table td { padding: 6px; border-bottom: 1px solid rgba(255, 255, 255, .05); font: 400 12px/1.2 var(--c-font-mono); color: var(--c-text); }
+.carter .med .med__table td:first-child { font: 700 13px/1.2 var(--c-font-head); letter-spacing: .06em; }
+.carter .med .med__row:hover td { background: rgba(255, 255, 255, .05); }
+.carter .med .med__row.is-sel td { background: var(--c-red-dim); }
+.carter .med .med__row--l3 td:first-child { box-shadow: inset 3px 0 var(--c-red); }
+.carter .med .med__row--l2 td:first-child { box-shadow: inset 3px 0 var(--c-amber); }
+.carter .med .med__row--l1 td:first-child { box-shadow: inset 3px 0 var(--c-green); }
+.carter .med .med__row--l4 td:first-child { box-shadow: inset 3px 0 var(--c-amber); }
+.carter .med .med__st { padding: 3px 6px; border: 1px solid var(--c-line); border-radius: var(--c-radius); font: 600 11px/1 var(--c-font-head); letter-spacing: .08em; }
+.carter .med .med__st--crit { color: var(--c-red); border-color: var(--c-red); background: var(--c-red-dim); }
+.carter .med .med__st--warn { color: var(--c-amber); border-color: var(--c-amber); }
+.carter .med .med__st--ok { color: var(--c-green); border-color: var(--c-green); }
+.carter .med .med__st--dim { color: var(--c-dim); border-color: transparent; }
+.carter .med .med__pbar { background: rgba(255, 255, 255, .08); }
+.carter .med .med__pbar i { background: var(--c-amber); }
+
+/* treatment lines */
+.carter .med .med__tips { gap: 5px; }
+.carter .med .med__tip { gap: 12px; padding: 6px 8px; border-left: 3px solid var(--c-line); border-radius: var(--c-radius); background: rgba(255, 255, 255, .03);
+    font: 700 13px/1.2 var(--c-font-head); letter-spacing: .06em; text-transform: uppercase; }
+.carter .med .med__tip--crit { border-left-color: var(--c-red); }
+.carter .med .med__tip--warn { border-left-color: var(--c-amber); }
+.carter .med .med__tip--ok { border-left-color: var(--c-green); color: var(--c-green); }
+.carter .med .med__tipw { color: var(--c-text); }
+.carter .med .med__tipw small { font: 600 11px/1 var(--c-font-head); letter-spacing: .08em; color: var(--c-dim); }
+.carter .med .med__tipi { gap: 5px; }
+.carter .med .med__tipi em { padding: 3px 7px; border: 1px dashed var(--c-line); border-radius: var(--c-radius); color: var(--c-dim); font: 600 11px/1 var(--c-font-head); letter-spacing: .06em; text-transform: uppercase; }
+.carter .med .med__tipi em.is-have { color: var(--c-green); border: 1px solid var(--c-green); }
+
+/* selected part */
+.carter .med .med__part { padding-top: 12px; border-top: 1px solid var(--c-line); }
+.carter .med .med__pname { font: 700 20px/1 var(--c-font-head); letter-spacing: .05em; text-transform: uppercase; color: var(--c-text); }
+.carter .med .med__pname::before { content: ''; display: inline-block; width: 4px; height: .95em; margin-right: 10px; vertical-align: -.08em; background: var(--c-red); transform: skewX(-16deg); }
+.carter .med .med__plist { margin-top: 9px; gap: 6px; }
+.carter .med .med__iss { padding: 5px 10px; border: 1px solid var(--c-line); border-radius: var(--c-radius); font: 600 12px/1 var(--c-font-head); letter-spacing: .1em; text-transform: uppercase; }
+.carter .med .med__iss--crit { color: var(--c-text); border-color: var(--c-red); background: var(--c-red-dim); }
+.carter .med .med__iss--warn { color: var(--c-amber); border-color: var(--c-amber); background: transparent; }
+.carter .med .med__iss--ok { color: var(--c-green); border-color: var(--c-green); }
+
+/* item picker */
+.carter .med .med__items { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
+.carter .med .med__item { grid-template-columns: 44px minmax(0, 1fr); gap: 3px 12px; padding: 9px 10px; border: 1px solid var(--c-line); border-radius: var(--c-radius);
+    background: linear-gradient(140deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, .015) 70%), var(--c-panel-2); color: var(--c-text); }
+.carter .med .med__item:hover { border-color: var(--c-text); }
+.carter .med .med__item.is-sel { border-color: var(--c-red); background: var(--c-red-dim); box-shadow: inset 3px 0 0 var(--c-red); }
+.carter .med .med__item.is-off { opacity: .4; }
+.carter .med .med__icon { width: 44px; height: 44px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(0, 0, 0, .25); }
+.carter .med .med__icon svg, .carter .med .med__icon img { width: 36px; height: 36px; }
+.carter .med .med__ilabel { font: 700 15px/1.1 var(--c-font-head); letter-spacing: .05em; text-transform: uppercase; }
+.carter .med .med__ilabel i { color: var(--c-red); font-family: var(--c-font-mono); font-size: 12px; }
+.carter .med .med__idesc { font: 400 12px/1.35 var(--c-font-body); color: var(--c-dim); }
+.carter .med .med__idesc b { color: var(--c-amber); font-family: var(--c-font-head); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.carter .med .med__empty { color: var(--c-dim); font: 400 13px/1.4 var(--c-font-body); }
+
+/* apply */
+.carter .med .med__actions { gap: 14px; padding-top: 12px; border-top: 1px solid var(--c-line); }
+.carter .med .med__apply { min-width: 170px; padding: 11px 24px; border: 1px solid var(--c-red); border-radius: var(--c-radius); background: var(--c-red); color: #fff;
+    font: 700 15px/1 var(--c-font-head); letter-spacing: .14em; text-transform: uppercase; }
+.carter .med .med__apply:not(:disabled):hover { background: var(--c-red); filter: brightness(1.12); }
+.carter .med .med__apply:disabled { opacity: 1; background: transparent; color: var(--c-dim); border: 1px dashed var(--c-line); }
+.carter .med .med__err { color: var(--c-red); font: 600 13px/1.2 var(--c-font-head); letter-spacing: .06em; }
+.carter .med .med__hint { color: var(--c-dim); font: 400 12px/1.35 var(--c-font-body); letter-spacing: 0; }
+
+@media (prefers-reduced-motion: reduce) { .carter .med .med__body [data-part][data-level="3"] { animation: none; } }

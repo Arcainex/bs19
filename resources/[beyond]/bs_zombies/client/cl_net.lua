@@ -681,6 +681,39 @@ CreateThread(function()
     end
 end)
 
+-- Visibility report (the server defers shedding a walker somebody is looking at)
+--
+-- The server has no camera, so its cap shed can only sort by distance - and "farthest" is nowhere near "out
+-- of sight" with a 260 m promote radius: it used to delete a walker standing in plain view down the street.
+-- Every client names the walkers it can actually see; sv_net.lua keeps those ids for visGraceMs and skips
+-- them while shedding, for at most shedDeferMaxMs. Frustum only, like the filler's own test: cheap, and a
+-- walker behind a wall but in front of the camera is not worth a shape test on every walker, every second.
+CreateThread(function()
+    local sent = 0
+    while true do
+        Wait(math.max(250, math.floor(tonumber(N().visReportMs) or 1000)))
+        local ids = {}
+        if N().visReport ~= false then
+            local me = GetEntityCoords(PlayerPedId())
+            local range = tonumber(N().visReportRange) or 400.0
+            local most = math.floor(tonumber(N().visReportMax) or 160)
+            for id, entry in pairs(Zed.live) do
+                if #ids >= most then break end
+                local ped = entry.ped
+                if ped and DoesEntityExist(ped) and #(GetEntityCoords(ped) - me) <= range
+                   and IsEntityOnScreen(ped) then
+                    ids[#ids + 1] = id
+                end
+            end
+        end
+        -- One empty report closes the last one off; after that there is nothing to say
+        if #ids > 0 or sent > 0 then
+            TriggerServerEvent('bs:z:net:vis', ids)
+            sent = #ids
+        end
+    end
+end)
+
 -- Why bsZombie peds near this client are not live entries (F10 diagnostics)
 function Zed.NetDiag(radius)
     local me = GetEntityCoords(PlayerPedId())

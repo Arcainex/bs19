@@ -293,37 +293,225 @@ local function activeCount()
     return n
 end
 
-local ConvoyLast, ConvoyJit = os.time(), nil   -- last convoy start (server boot counts), chosen jitter in seconds
+-- Convoy scheduler. Both switches must be on: Events.Convoy.enabled and Events.Schedule.convoy.enabled
+-- (plus the events master switch Events.Settings.enabled, on by default). Idle reasons are logged once.
+-- Events.Schedule.convoy.mode: 'interval' = every intervalMinutes (+/- jitter), the first one firstDelayMinutes
+-- after start; 'clock' = at the convoy times/days; 'both' = either. A start that is skipped (no route, nobody
+-- online, too many events) keeps its turn and is retried after retryMinutes; only a real start resets the timer.
+local CV = {
+    nextAt = nil,        -- next interval start (os.time); nil = not planned yet
+    retryAt = nil,       -- a skipped start waits until this before trying again
+    clockPending = nil,  -- { slot = 'YYYY-MM-DD HH:MM', since = os.time() } clock slot still waiting to start
+    off = nil,           -- why the scheduler is idle (a switch is off)
+    announced = nil,     -- the "running" line was logged once since start
+    lastSkip = nil, lastSkipAt = nil, lastStart = nil, lastStartBy = nil,
+}
 
-local function convoyDue()
-    local c = Events.Convoy
-    local iv = tonumber(c.intervalMinutes) or 0
-    if iv <= 0 then return false end
-    if ConvoyJit == nil then
-        local j = math.max(0, tonumber(c.jitterMinutes) or 0)
-        ConvoyJit = math.floor((math.random() * 2 - 1) * j * 60)
-    end
-    return os.time() >= ConvoyLast + math.max(60, iv * 60 + ConvoyJit)
+local function convoyMode()
+    local m = tostring((Events.Schedule.convoy or {}).mode or ''):lower()
+    local hasInterval = (tonumber(Events.Convoy.intervalMinutes) or 0) > 0
+    if m == 'clock' or m == 'both' then return m end
+    -- 'interval' (or no mode, older configs): interval 0 has always meant "use the clock rows instead"
+    return hasInterval and 'interval' or 'clock'
 end
+
+local function jitterSecs()
+    local j = math.max(0, tonumber(Events.Convoy.jitterMinutes) or 0)
+    return math.floor((math.random() * 2 - 1) * j * 60)
+end
+
+-- last scheduled convoy start, kept in resource KVP so a restart does not reset the interval
+local KVP_LAST = 'convoy:lastStart'
+
+local function storedLast()
+    local ok, v = pcall(GetResourceKvpInt, KVP_LAST)
+    v = ok and tonumber(v) or 0
+    return v > 0 and v or nil
+end
+
+-- afterStart: a convoy just started, next one a full interval later. Otherwise (boot / switched on): a full
+-- interval after the stored last start (at least a minute from now), or firstDelayMinutes when none is stored.
+local function planInterval(afterStart)
+    local iv = tonumber(Events.Convoy.intervalMinutes) or 0
+    if iv <= 0 then CV.nextAt = nil return end
+    local now = os.time()
+    local last = not afterStart and storedLast() or nil
+    if last then
+        CV.nextAt = math.max(now + 60, math.min(last, now) + math.max(60, math.floor(iv * 60) + jitterSecs()))
+        return
+    end
+    local mins = iv
+    if not afterStart then
+        local first = tonumber(Events.Convoy.firstDelayMinutes)
+        if first and first >= 0 then mins = first end
+    end
+    CV.nextAt = now + math.max(60, math.floor(mins * 60) + jitterSecs())
+end
+
+local function convoyRunning()
+    for _, ev in pairs(EV.Active) do if ev.kind == 'convoy' then return true end end
+    return false
+end
+
+local function convoySkip(why)
+    local retry = math.max(1, tonumber(Events.Convoy.retryMinutes) or 10)
+    CV.retryAt = os.time() + retry * 60
+    CV.lastSkip, CV.lastSkipAt = why, os.time()
+    EV.Log('scheduled convoy skipped: %s (retry in %d min)', why, retry)
+end
+
+local function tryConvoy(by)
+    local need = tonumber(Events.Convoy.minPlayers) or Events.Settings.minPlayers or 1
+    local players, active = #GetPlayers(), activeCount()
+    local why
+    if convoyRunning() then
+        why = 'a convoy is already running'
+    elseif active >= (Events.Settings.maxConcurrent or 3) then
+        why = ('%d events already running (Events.Settings.maxConcurrent)'):format(active)
+    elseif players < need then
+        why = ('%d/%d players online (Events.Convoy.minPlayers)'):format(players, need)
+    else
+        local ok, err = EV.Start('convoy', 'schedule')
+        if ok then
+            CV.lastStart, CV.lastStartBy, CV.retryAt, CV.clockPending = os.time(), by, nil, nil
+            pcall(SetResourceKvpInt, KVP_LAST, CV.lastStart)
+            planInterval(true)
+            EV.Log('scheduled convoy started (%s)', by)
+            return true
+        end
+        why = tostring(err)
+    end
+    convoySkip(why)
+    return false
+end
+
+local nextClockSlot -- defined below, used for the "running" log
+
+-- os.date / os.time use the server machine's local time zone; every time shown here is server local time
+local function serverTs(v) return v and (os.date('%Y-%m-%d %H:%M', v) .. ' server time') or '-' end
+
+local function convoyTick(t, hm, dateKey)
+    local s = Events.Schedule.convoy or {}
+    local off = (not Events.Settings.enabled and 'Events.Settings.enabled is off (F1 "Scheduler enabled")')
+        or (not s.enabled and 'Events.Schedule.convoy.enabled is off (F1 "convoy scheduled")')
+        or (not Events.Convoy.enabled and 'Events.Convoy.enabled is off (F1 "Convoys enabled")') or nil
+    if off then
+        if CV.off ~= off then
+            CV.off, CV.lastSkip, CV.lastSkipAt = off, off, os.time()
+            EV.Log('convoy scheduler idle: %s. Scheduled convoys need "Convoys enabled" and "convoy scheduled" both on', off)
+        end
+        CV.nextAt, CV.retryAt, CV.clockPending = nil, nil, nil
+        return
+    end
+    local mode = convoyMode()
+    local announce = CV.off or not CV.announced
+    CV.off, CV.announced = nil, true
+    local now = os.time()
+
+    if mode ~= 'interval' and dayMatches(s.days, t.wday) then
+        for time in tostring(s.times or ''):gmatch('[^,%s]+') do
+            local h, m = time:match('^(%d%d?):(%d%d)$')
+            if h and ('%02d:%02d'):format(tonumber(h), tonumber(m)) == hm then
+                local key = 'convoy|' .. dateKey .. '|' .. hm
+                if not Fired[key] then
+                    Fired[key] = true
+                    CV.clockPending, CV.retryAt = { slot = dateKey .. ' ' .. hm, since = now }, nil
+                end
+            end
+        end
+    end
+    if mode == 'clock' then
+        CV.nextAt = nil
+    elseif not CV.nextAt then
+        planInterval(false)
+    end
+    if announce then
+        local nxt = {}
+        if CV.nextAt then nxt[#nxt + 1] = 'interval ' .. serverTs(CV.nextAt) end
+        if mode ~= 'interval' then
+            local c = nextClockSlot()
+            nxt[#nxt + 1] = c and ('clock ' .. serverTs(c)) or 'clock: no valid convoy times/days'
+        end
+        EV.Log('convoy scheduler running, mode %s, next %s', mode, #nxt > 0 and table.concat(nxt, ', ') or '-')
+    end
+
+    if CV.retryAt and now < CV.retryAt then return end
+    if CV.clockPending then
+        local grace = math.max(0, tonumber(Events.Convoy.clockRetryMinutes) or 60)
+        if now - CV.clockPending.since > grace * 60 then
+            CV.lastSkip, CV.lastSkipAt = ('clock slot %s dropped after %d min of retries'):format(CV.clockPending.slot, grace), now
+            EV.Log('scheduled convoy: %s', CV.lastSkip)
+            CV.clockPending, CV.retryAt = nil, nil
+        else
+            tryConvoy('clock ' .. CV.clockPending.slot)
+            return
+        end
+    end
+    if CV.nextAt and now >= CV.nextAt then tryConvoy('interval') end
+end
+
+-- next clock slot after now (os.time) or nil, for /convoydebug
+function nextClockSlot()
+    local s = Events.Schedule.convoy or {}
+    local now, best = os.time(), nil
+    local today = os.date('*t', now)
+    for d = 0, 7 do
+        for time in tostring(s.times or ''):gmatch('[^,%s]+') do
+            local h, m = time:match('^(%d%d?):(%d%d)$')
+            if h then
+                local at = os.time({ year = today.year, month = today.month, day = today.day + d, hour = tonumber(h), min = tonumber(m), sec = 0 })
+                if at > now and dayMatches(s.days, os.date('*t', at).wday) and (not best or at < best) then best = at end
+            end
+        end
+        if best then return best end
+    end
+    return best
+end
+
+local function convoyStatus(src)
+    local function ts(v) return v and os.date('%Y-%m-%d %H:%M:%S', v) or '-' end
+    local mode = convoyMode()
+    local nextTxt
+    if CV.off then
+        nextTxt = '- (' .. CV.off .. ')'
+    elseif CV.retryAt and CV.retryAt > os.time() then
+        nextTxt = 'retry ' .. ts(CV.retryAt)
+    else
+        local cands = {}
+        if CV.clockPending then cands[#cands + 1] = 'clock slot ' .. CV.clockPending.slot .. ' pending' end
+        if mode ~= 'clock' then cands[#cands + 1] = CV.nextAt and ('interval ' .. ts(CV.nextAt)) or 'interval not planned (intervalMinutes 0 or scheduler not ticked yet)' end
+        if mode ~= 'interval' then
+            local c = nextClockSlot()
+            cands[#cands + 1] = c and ('clock ' .. ts(c)) or 'clock: no valid times/days'
+        end
+        nextTxt = table.concat(cands, ', ')
+    end
+    return L(src, 'ev.cv_sched', {
+        mode = mode, now = serverTs(os.time()), m = tostring(Events.Settings.enabled == true),
+        c = tostring(Events.Convoy.enabled == true), s = tostring((Events.Schedule.convoy or {}).enabled == true),
+        next = nextTxt,
+        skip = CV.lastSkip and (CV.lastSkip .. ' @ ' .. ts(CV.lastSkipAt)) or '-',
+        start = CV.lastStart and (ts(CV.lastStart) .. ' (' .. tostring(CV.lastStartBy) .. ')')
+            or (storedLast() and (ts(storedLast()) .. ' (before restart)')) or '-',
+    })
+end
+EV.ConvoyStatus = convoyStatus
 
 CreateThread(function()
     Wait(15000)
     while true do
         local t = os.date('*t')
+        local hm = ('%02d:%02d'):format(t.hour, t.min)
+        local dateKey = os.date('%Y-%m-%d')
+        -- the convoy tick runs even with the master switch off, so it can say why it is idle
+        if EV.Kinds.convoy then
+            local ok, err = pcall(convoyTick, t, hm, dateKey)
+            if not ok then EV.Log('convoy scheduler error: %s', tostring(err)) end
+        end
         if Events.Settings.enabled then
-            local hm = ('%02d:%02d'):format(t.hour, t.min)
-            local dateKey = os.date('%Y-%m-%d')
             for kind, s in pairs(Events.Schedule) do
-                local byInterval = kind == 'convoy' and (tonumber(Events.Convoy.intervalMinutes) or 0) > 0
-                if s.enabled and EV.Kinds[kind] and byInterval then
-                    if convoyDue() then
-                        ConvoyLast, ConvoyJit = os.time(), nil
-                        local need = tonumber(Events.Convoy.minPlayers) or Events.Settings.minPlayers or 1
-                        if Events.Convoy.enabled and activeCount() < (Events.Settings.maxConcurrent or 3) and #GetPlayers() >= need then
-                            local ok, err = EV.Start(kind, 'schedule')
-                            if not ok then EV.Log('scheduled %s skipped: %s', kind, tostring(err)) end
-                        end
-                    end
+                if kind == 'convoy' then
+                    -- handled by convoyTick
                 elseif s.enabled and EV.Kinds[kind] and dayMatches(s.days, t.wday) then
                     for time in tostring(s.times or ''):gmatch('[^,%s]+') do
                         local h, m = time:match('^(%d%d?):(%d%d)$')
@@ -332,7 +520,6 @@ CreateThread(function()
                             if not Fired[key] then
                                 Fired[key] = true
                                 local need = Events.Settings.minPlayers or 1
-                                if kind == 'convoy' then need = tonumber(Events.Convoy.minPlayers) or need end
                                 if activeCount() < (Events.Settings.maxConcurrent or 3) and #GetPlayers() >= need then
                                     local ok, err = EV.Start(kind, 'schedule')
                                     if not ok then EV.Log('scheduled %s skipped: %s', kind, tostring(err)) end
@@ -391,6 +578,7 @@ EV.IsAdmin, EV.Reply = isAdmin, reply
 
 RegisterCommand('convoydebug', function(src)
     if not isAdmin(src) then return reply(src, L(src, 'ev.admins_only')) end
+    reply(src, convoyStatus(src))
     local any = false
     for id, ev in pairs(EV.Active) do
         local cv = ev.cv

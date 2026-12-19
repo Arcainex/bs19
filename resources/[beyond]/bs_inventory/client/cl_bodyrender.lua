@@ -9,7 +9,11 @@ function Body.SetSource(ped)
     SendNUIMessage({action='bodyReset'})
 end
 local ANGLES = { 180.0, 270.0, 0.0, 90.0 }   -- front, right side, back, left side
-local POSE_DICT, POSE_ANIM = 'mp_character_creation@customise@male_a', 'loop'
+local backdropId, backdropReply = 0, nil
+RegisterNUICallback('bodyBackdropReady', function(data, cb)
+    if data.id == backdropId then backdropReply = data.ok == true end
+    cb({ ok = true })
+end)
 
 local function dbg(msg)
     if CFG.debug then print('[bs_inventory] body: ' .. msg) end
@@ -34,7 +38,7 @@ end)
 local function signature(ped)
     local t = { tostring(GetEntityModel(ped)) }
     for c = 0, 11 do t[#t + 1] = GetPedDrawableVariation(ped, c) .. ':' .. GetPedTextureVariation(ped, c) end
-    for p = 0, 7 do t[#t + 1] = GetPedPropIndex(ped, p, 0) .. ':' .. GetPedPropTextureIndex(ped, p) end
+    for p = 0, 7 do t[#t + 1] = GetPedPropIndex(ped, p) .. ':' .. GetPedPropTextureIndex(ped, p) end
     return table.concat(t, ',')
 end
 
@@ -64,9 +68,8 @@ local function makeClone(src, x, y, z, heading)
     -- always unarmed, weapon poses looked odd
     RemoveAllPedWeapons(c, true)
     SetCurrentPedWeapon(c, `WEAPON_UNARMED`, true)
-    if HasAnimDictLoaded(POSE_DICT) then
-        TaskPlayAnim(c, POSE_DICT, POSE_ANIM, 8.0, 8.0, -1, 1, 0.0, false, false, false)
-    end
+    ClearPedTasksImmediately(c)
+    TaskStandStill(c, -1)
     SetEntityVisible(c, true, false)
     return c
 end
@@ -88,11 +91,6 @@ function Body.Capture()
     captureId=captureId+1
     local id=captureId
 
-    RequestAnimDict(POSE_DICT)
-    local t = GetGameTimer() + 500
-    while not HasAnimDictLoaded(POSE_DICT) and GetGameTimer() < t do Wait(0) end
-
-    if Body.cancelled then Body.busy=false;return false end
     local at = GetEntityCoords(ped)
     local bx, by, bz = at.x, at.y, at.z + (CFG.height or 400.0)
     local D, fov = CFG.distance or 8.0, CFG.fov or 22.0
@@ -111,7 +109,7 @@ function Body.Capture()
             else RenderScriptCams(false,false,0,true,true)end
             DestroyCam(cam,false)
         end
-        killAll(clones);RemoveAnimDict(POSE_DICT);Body.busy=false
+        killAll(clones);Body.busy=false
         Body.cleanup=nil
     end
     Body.cleanup=cleanup
@@ -119,7 +117,7 @@ function Body.Capture()
         local c = makeClone(ped, bx + (i - 2.5) * spacing, by, bz, h)
         if c then clones[#clones + 1] = c end
     end
-    if #clones < 4 then killAll(clones); Body.busy = false; return false end
+    if #clones < 4 then cleanup(); return false end
 
     cam = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA', bx, by - D, bz - 0.05, 0.0, 0.0, 0.0, fov, false, 0)
     pedCam = BSInvPedCam and BSInvPedCam.active and BSInvPedCam.handle or nil
@@ -136,8 +134,8 @@ function Body.Capture()
         while drawing do
             HideHudAndRadarThisFrame()
             quad(A, B, C, Dd, col)
-            DrawLightWithRange(bx, by - 3.0, bz + 1.0, 255, 250, 240, 12.0, 3.0)
-            DrawLightWithRange(bx, by + 1.5, bz + 1.5, 200, 210, 255, 6.0, 1.0)
+            DrawLightWithRange(bx, by - 3.0, bz + 1.0, 255, 250, 240, 8.0, 1.0)
+            DrawLightWithRange(bx, by + 1.5, bz + 1.5, 200, 210, 255, 5.0, 0.35)
             Wait(0)
         end
     end)
@@ -165,6 +163,7 @@ function Body.Capture()
     else
         ok = pcall(function()
             exports['screenshot-basic']:requestScreenshot({ encoding = CFG.encoding or 'jpg', quality = CFG.quality or 0.95 }, function(data)
+                if id ~= captureId or cleaned then return end
                 got=data
                 SendNUIMessage({action='bodyShots',image=data,marks=marks,id=id})
             end)
@@ -200,42 +199,60 @@ function Body.NeedsCapture()
     return Body.stale or Body.sig ~= signature(Body.source or PlayerPedId())
 end
 
--- Called by cl_main when the page painted.
+-- Keep the inventory interactive over the last gameplay frame while the capture
+-- camera is pointed at the clones. Move the camera only after the frame paints.
+local function captureWithBackdrop(attempts)
+    if Body.preparing then return end
+    Body.preparing = true
+    backdropId = backdropId + 1
+    local id = backdropId
+    backdropReply = nil
+    if CFG.captureMode == 'screenshot-basic' then
+        local ok = pcall(function()
+            exports['screenshot-basic']:requestScreenshot({encoding='jpg', quality=0.85}, function(image)
+                if id == backdropId then SendNUIMessage({action='bodyBackdrop', id=id, image=image}) end
+            end)
+        end)
+        if not ok then backdropReply = false end
+    else
+        SendNUIMessage({action='bodyBackdrop', id=id})
+    end
+    local deadline = GetGameTimer() + math.max(1000, CFG.timeoutMs or 3000)
+    while id == backdropId and backdropReply == nil and GetGameTimer() < deadline do Wait(0) end
+    for attempt = 1, attempts do
+        if id ~= backdropId or not backdropReply then break end
+        local ok, captured = pcall(Body.Capture)
+        if id ~= backdropId or (ok and captured) then break end
+        if Body.cleanup then Body.cleanup() end
+        Body.busy = false
+        if attempt < attempts then Wait(250) end
+    end
+    if id == backdropId then
+        backdropId = backdropId + 1
+        Body.preparing = false
+        SendNUIMessage({action='bodyBackdropClear', id=id})
+    end
+end
+
 function Body.Prepare(cb)
     Body.cancelled=false
     SendNUIMessage({ action = 'bodyMode', available = available() })
-    if not Body.NeedsCapture() then cb(); return end
-    SendNUIMessage({ action = 'captureCover', on = true })
-    Wait(60)   -- two painted frames of the cover before the camera moves
-    for attempt=1,2 do
-        if Body.cancelled then break end
-        local okc,captured=pcall(Body.Capture)
-        if okc and captured then break end
-        if Body.cleanup then Body.cleanup()end
-        Body.busy=false
-        if attempt<2 then Wait(250)end
-    end
+    if Body.NeedsCapture() then captureWithBackdrop(2) end
     cb()
-    SendNUIMessage({ action = 'captureCover', on = false })
 end
 
 -- REFRESH button in Field Medical (10 s cooldown)
 local lastRefresh = 0
 RegisterNUICallback('bodyRefresh', function(_, cb)
     local cd = (CFG.refreshCooldown or 10) * 1000
-    if Body.busy or not available() or GetGameTimer() - lastRefresh < cd then
+    if Body.preparing or Body.busy or not available() or GetGameTimer() - lastRefresh < cd then
         cb({ ok = false, wait = math.max(0, cd - (GetGameTimer() - lastRefresh)) }); return
     end
     lastRefresh = GetGameTimer()
     cb({ ok = true, cooldown = cd })
     Body.cancelled=false
     CreateThread(function()
-        SendNUIMessage({ action = 'captureCover', on = true })
-        Wait(60)
-        pcall(Body.Capture)
-        if Body.cleanup then Body.cleanup()end
-        Body.busy = false
-        SendNUIMessage({ action = 'captureCover', on = false })
+        captureWithBackdrop(1)
         SendNUIMessage({ action = 'bodyRefreshDone' })
     end)
 end)
@@ -353,6 +370,9 @@ end)
 -- kept for compatibility with anything still calling them
 function Body.Start() end
 function Body.Stop()
+    SendNUIMessage({action='bodyBackdropClear', id=backdropId})
+    backdropId = backdropId + 1
+    Body.preparing = false
     Body.cancelled=true
     captureId=captureId+1
     grabReply=nil

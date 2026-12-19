@@ -46,6 +46,7 @@ function Hotbar.Payload(src)
 
             out[key] = {
                 item = entry.item,
+                weapon = def.data and def.data.weapon or nil,
                 label = ItemLabel(entry.item, src),
                 category = def.category or 'misc',
                 count = entry.amount or 1,

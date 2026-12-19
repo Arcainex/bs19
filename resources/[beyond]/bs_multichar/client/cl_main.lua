@@ -54,6 +54,7 @@ local function refresh(current)
     State.appearance = data.appearance or {}
 
     State.cards = {}
+    State.cardsDone = false
 
     send({
         action     = 'setData',
@@ -68,6 +69,7 @@ local function refresh(current)
         local extra=BSB.Await('multichar:cards',6000)
         if not current()then return end
         State.cards=(extra and extra.cards)or {}
+        State.cardsDone=true
         send({action='setData',cards=State.cards})
     end)
     return true
@@ -145,20 +147,53 @@ local function preparePortraits()
     end
 end
 
+-- Fades the screen out before a cut on an open selector (scene change, lineup rebuilt) and waits for it, at most
+-- the fade time plus a little. The caller fades back in.
+local function fadeOutFor(still)
+    local ms = math.max(0, math.min(1500, tonumber(Multichar.Scene.fadeOut) or 400))
+    if ms == 0 then return end
+    DoScreenFadeOut(ms)
+    local untilAt = GetGameTimer() + ms + 200
+    while still() and not IsScreenFadedOut() and GetGameTimer() < untilAt do Wait(0) end
+end
+
 --- Shows the ped for a slot (or a blank one when there are no characters yet).
 local function preview(index)
     local generation = cancelPendingPortraits()
     if not State.open then return end
     local char = State.characters[index]
     if char then
+        local function still() return State.open and generation == portraitGeneration end
         local card=State.cards and State.cards[tostring(char.id)]
-        if Scene.SelectSet(card and card.faction)then Scene.ClearSet();Scene.Destroy(true);Scene.Build()end
-        if not State.open or generation~=portraitGeneration then return end
+        -- A survivor whose faction has another scene: the change is a cut, so it happens behind a short fade.
+        local faded=false
+        local showing=State.ready and Lineup.core~=nil
+        if Scene.WouldChangeSet(card and card.faction)then
+            if showing then fadeOutFor(still);faded=true end
+            Scene.SelectSet(card and card.faction)
+            Scene.ClearSet();Scene.Destroy(true);Scene.Build()
+        end
+        if not still() then if faded then DoScreenFadeIn(Multichar.Scene.fadeIn or 600)end;return end
+        -- A pick made while the lineup is still being built (first seconds after login) waits for that build and
+        -- then walks like every later pick, instead of throwing the lineup away and rebuilding it with the picked
+        -- survivor already in front (the first-switch teleport, 19 Dec).
+        Lineup.WaitReady(State.characters, still)
+        if not still() then if faded then DoScreenFadeIn(Multichar.Scene.fadeIn or 600)end;return end
+        -- Walk to swap: the picked survivor walks to the front mark and the one there walks back to the freed spot.
+        if Lineup.CanSwap(State.characters, index) and Lineup.Select(State.characters, index) then
+            Scene.Glide(0.3, 900)
+            return
+        end
+        -- Fallback (first open, new survivor list, scene rebuilt, a ped missing): build the lineup in place. When a
+        -- lineup was on screen this is a cut, so it is done behind a short fade.
+        if showing and not faded then fadeOutFor(still);faded=true end
+        Lineup.Clear()
         Scene.SpawnPed(char.gender)
-        if not State.open or generation ~= portraitGeneration then return end
+        if not still() then if faded then DoScreenFadeIn(Multichar.Scene.fadeIn or 600)end;return end
         Scene.Dress(char)
         Scene.Glide(0.3, 900)
         Scene.BuildSet(State.characters,index)
+        if faded then DoScreenFadeIn(Multichar.Scene.fadeIn or 600)end
         -- Card portraits use independent peds so changing selection cannot cancel them.
     else
         -- An empty slot shows a plain freemode ped.
@@ -218,6 +253,12 @@ function OpenSelect()
         return
     end
     State.loading='Preparing character preview…'
+    -- The faction cards decide the scene of a faction survivor. The first survivor is shown in the scene the cards
+    -- give, not the default one, otherwise the first pick after login switched scenes (a cut). They started with the
+    -- list, so this is normally already done; at most Selection.cardsWaitMs.
+    local cardsUntil=GetGameTimer()+math.max(0,math.min(5000,tonumber(Multichar.Selection.cardsWaitMs)or 1500))
+    while current()and not State.cardsDone and GetGameTimer()<cardsUntil do Wait(0)end
+    if not current()then return end
     preview(1)
     if not current()then return end
     State.ready=true
@@ -225,6 +266,7 @@ function OpenSelect()
     -- One F8 line per open, so a slow join can be told apart from a slow stage.
     print(('^2[BeyondSurvival]^7 (multichar) selector ready in %d ms (stage %d ms)'):format(GetGameTimer()-openedAt,Scene.lastStreamMs or -1))
     send({action='selectionOptions',sound=Multichar.Selection.sound and GetResourceKvpInt('selectorMute')~=1,reducedMotion=Multichar.Selection.reducedMotion or GetResourceKvpInt('selectorMotionOff')==1})
+    send({ action = 'poses', enabled = MulticharPoses.Enabled(), list = MulticharPoses.ForUi(), default = MulticharPoses.DefaultId() })
     focus(true)
     preparePortraits()
 end
@@ -322,9 +364,15 @@ RegisterNUICallback('play', function(data, cb)
     -- Safe spawn: announced before the character is selected
     TriggerEvent('bs:core:safeSpawn', data.safeSpawn and true or false)
 
+    -- The saved pose plays for a moment on arrival. Armed before the select: PlayerLoaded can come first.
+    for _, c in ipairs(State.characters) do
+        if tonumber(c.id) == id then MulticharEntry.Arm(c.pose) end
+    end
+
     CreateThread(function()
         local result = BSB.Await('characters:select', 15000, id)
         if not result or not result.ok then
+            MulticharEntry.Disarm()
             return cb({ ok = false, error = (result and result.error) or 'no response' })
         end
 
@@ -350,6 +398,7 @@ end)
 --- Live preview while the creator is open: rebuild the ped from the draft.
 RegisterNUICallback('draft', function(data, cb)
     cancelPendingPortraits()
+    if Scene.ClearLineup then Scene.ClearLineup() end
     if AppearanceEdit and AppearanceEdit.active then AppearanceEdit.Draft(data.draft); return cb({ ok = true }) end
     CreateThread(function()
         local draft = data.draft or {}
@@ -448,10 +497,38 @@ CreateThread(function()
     end
 end)
 
+-- Poses: try one on the survivor on the front mark, then save it to that survivor (the server checks the id).
+RegisterNUICallback('poseTry', function(data, cb)
+    if type(data) ~= 'table' or not State.open then return cb({ ok = false }) end
+    local index, pose = tonumber(data.index), data.pose
+    if not index or not State.characters[index] or not MulticharPoses.Valid(pose) then return cb({ ok = false }) end
+    cb({ ok = Lineup.TryPose(index, pose) })
+end)
+
+RegisterNUICallback('poseSave', function(data, cb)
+    if type(data) ~= 'table' or not State.open then return cb({ ok = false }) end
+    local index, pose = tonumber(data.index), data.pose
+    local char = index and State.characters[index]
+    if not char or not char.id or not MulticharPoses.Valid(pose) then return cb({ ok = false }) end
+    CreateThread(function()
+        local r = BSB.Await('multichar:setPose', 8000, char.id, pose)
+        if not r or not r.ok then return cb({ ok = false, error = r and r.error }) end
+        -- The list may have been refreshed meanwhile; find the survivor again by id.
+        for i, c in ipairs(State.characters) do
+            if c.id == char.id then c.pose = r.pose; Lineup.SetSavedPose(i, r.pose) end
+        end
+        cb({ ok = true, pose = r.pose })
+    end)
+end)
+
 RegisterNUICallback('selectionPreferences',function(data,cb)
     if type(data)=='table'then
         if type(data.sound)=='boolean'then SetResourceKvpInt('selectorMute',data.sound and 0 or 1)end
-        if type(data.reducedMotion)=='boolean'then SetResourceKvpInt('selectorMotionOff',data.reducedMotion and 1 or 0)end
+        if type(data.reducedMotion)=='boolean'then
+            SetResourceKvpInt('selectorMotionOff',data.reducedMotion and 1 or 0)
+            -- MOTION OFF mid-walk: everyone is placed on their mark at once, interactions stop.
+            if data.reducedMotion and Lineup.SettleAll then Lineup.SettleAll() end
+        end
     end
     cb({ok=true})
 end)

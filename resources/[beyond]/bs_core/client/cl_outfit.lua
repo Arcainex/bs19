@@ -27,7 +27,15 @@ end
 
 --- Puts the default complete outfit on a ped (any freemode model).
 function BS.Outfit.ApplyDefaults(ped)
-    for comp, drawable in pairs(defaultsFor(ped)) do
+    local defaults = defaultsFor(ped)
+    if ped == PlayerPedId() then
+        local components = {}
+        for slot, drawable in pairs(defaults) do
+            components[tostring(slot)] = { drawable = drawable, texture = 0, palette = 2 }
+        end
+        TriggerEvent('bs:emotes:outfitApplying', ped, { components = components })
+    end
+    for comp, drawable in pairs(defaults) do
         local count = GetNumberOfPedDrawableVariations(ped, comp)
         if count > 0 then
             SetPedComponentVariation(ped, comp, math.min(drawable, count - 1), 0, 2)
@@ -131,7 +139,7 @@ function BS.Outfit.EnsureUpper(ped, outfit, fixArms)
 end
 
 --- Reads the local ped's full clothing state.
-function BS.Outfit.Capture()
+function BS.Outfit.Capture(includeHidden)
     local ped = PlayerPedId()
     local out = { components = {}, props = {} }
 
@@ -151,6 +159,20 @@ function BS.Outfit.Capture()
         }
     end
 
+    -- Corpse copies use the visible snapshot. Character saves need the items
+    -- that were equipped before the player temporarily hid them.
+    if includeHidden == true and GetResourceState('bs_emotes') == 'started' then
+        local ok, originals = pcall(function() return exports.bs_emotes:WardrobeOriginals(ped) end)
+        if ok and originals then
+            for group, entries in pairs(out) do
+                for id in pairs(entries) do
+                    if originals[group] and originals[group][id] then
+                        entries[id] = originals[group][id]
+                    end
+                end
+            end
+        end
+    end
     return out
 end
 
@@ -158,6 +180,7 @@ end
 function BS.Outfit.Apply(ped, outfit)
     if not outfit or not DoesEntityExist(ped) then return false end
     outfit = repaired(ped, outfit)
+    if ped == PlayerPedId() then TriggerEvent('bs:emotes:outfitApplying', ped, outfit) end
 
     for id, v in pairs(outfit.components or {}) do
         local slot = tonumber(id)
@@ -207,7 +230,14 @@ end
 --- Pushes the current outfit + weapon to the server.
 function BS.Outfit.Push()
     if not BS.IsLoaded() then return end
-    TriggerServerEvent(BS.Events.UpdateOutfit, BS.Outfit.Capture(), BS.Outfit.CurrentWeapon())
+    local outfit
+    -- A fitting can span an autosave. The snapshot belongs to the current ped
+    -- only and the trader releases it before pushing a completed purchase.
+    if GetResourceState('bs_traders') == 'started' then
+        local ok, snapshot = pcall(function() return exports.bs_traders:WardrobeSaveSnapshot() end)
+        if ok then outfit = snapshot end
+    end
+    TriggerServerEvent(BS.Events.UpdateOutfit, outfit or BS.Outfit.Capture(true), BS.Outfit.CurrentWeapon())
 end
 
 CreateThread(function()

@@ -1,6 +1,7 @@
 local C=SurvivorLink
 local links,busy,nextSummon={}, {}, {}
 local reservations={}
+local parkPending={} -- [src]=true while a call back is spawning the body (see link:callBack)
 local function recallAt(user)return nextSummon[user]or GetResourceKvpInt('recall:'..user)end
 local function setRecall(user,untilAt)nextSummon[user]=untilAt;SetResourceKvpInt('recall:'..user,untilAt)end
 local function err(message)return {ok=false,error=message}end
@@ -56,6 +57,9 @@ local function remove(src,save,keepSquad)
     links[src]=nil
     TriggerClientEvent('bs:link:state',src,false)
     -- Like a player leaving: a despawned companion drops out of the squad. A switch keeps him (he is now you).
+    -- A drop or stop in the middle of a despawn fade or a call back leaves him despawned (the parked record is
+    -- still there), so the squad follows despawnKeepsSquad, not the plain disconnect rule.
+    if (rec.parking or parkPending[src])and C.despawnKeepsSquad~=false then keepSquad=true end
     if GetResourceState('bs_factions')=='started'then
         pcall(function()
             if keepSquad then exports.bs_factions:LinkedSquadRefresh(rec.char.id)else exports.bs_factions:LinkedSquadLeave(rec.char.id)end
@@ -193,7 +197,8 @@ BSB.RegisterCallback('link:roster',function(src)
             end
         end
     end
-    return {ok=true,active=p.charId,characters=rows,companion=public(links[src]),cooldown=math.max(0,recallAt(p.userId)-os.time())}
+    return {ok=true,active=p.charId,characters=rows,companion=public(links[src]),cooldown=math.max(0,recallAt(p.userId)-os.time()),
+        parked=LinkPark and LinkPark.info(src)or nil,parkEnabled=C.despawnEnabled~=false}
 end)
 BSB.RegisterCallback('link:summon',function(src,id)
     return guarded(src,function()
@@ -253,6 +258,8 @@ BSB.RegisterCallback('link:switch',function(src)
         remove(src,false,true)
         switches[src]=os.time()+C.switchCooldown
         Player(src).state:set('bsLinkSpawning',true,true)
+        -- Safety: never leave the flag up if the spawn never reports back (client stall, failed load).
+        SetTimeout(20000,function()if GetPlayerName(src)and Player(src).state.bsLinkSpawning then Player(src).state:set('bsLinkSpawning',false,true)end end)
         if life.status=='dead'then
             setRecall(p.userId,os.time()+C.replacementCooldown)
             life.availableAt=recallAt(p.userId)
@@ -534,7 +541,7 @@ local adminTools={
     end,
     reset=function(src,rec)
         rec.command='follow';TriggerClientEvent('bs:link:adminReset',src,NetworkGetNetworkIdFromEntity(rec.ped))
-        reissue(src,rec);return 'companion AI reset (follow)'
+        reissue(src,rec);return 'companion set to follow'
     end,
     dump=function(src,rec)
         local p=GetEntityCoords(rec.ped)
@@ -575,3 +582,146 @@ exports('AdminTool',function(src,mode)
     if not note then return {ok=false,error=why}end
     return {ok=true,note=note}
 end)
+
+-- Despawn and call back (F5 > Companion). Despawn removes his body only: life, health, armour, gear (his own
+-- inventory) and standing orders are saved, and he stays in your squad like an offline member. Call back brings
+-- the same survivor to a dry, open spot next to you. The parked record is kept per account in resource KVP, so a
+-- relog or restart neither brings him back on its own nor forgets who to call.
+-- Rules (anti-abuse): only a standing companion can be despawned (not downed, grabbed or dead, so despawning can
+-- never cheat a bleed-out or a walker grab); not while a walker hit him in the last despawnCombatSeconds or a live
+-- walker is within despawnWalkerRange of him or you; you must be up and unrestrained (same as every order).
+-- One shared cooldown (despawnCooldown) between a despawn and a call back stops on/off cycling.
+local function parkKey(user)return 'parked:'..tostring(user)end
+local function getParked(user)
+    local raw=GetResourceKvpString(parkKey(user))
+    if not raw or raw==''then return nil end
+    local ok,t=pcall(json.decode,raw)
+    return ok and type(t)=='table'and tonumber(t.charId)and t or nil
+end
+local function setParked(user,t)
+    if t then SetResourceKvp(parkKey(user),json.encode(t))else DeleteResourceKvp(parkKey(user))end
+end
+local parkReadyAt={}
+local function parkWait(user)return math.max(0,(parkReadyAt[user]or 0)-os.time())end
+local function parkLog(src,fmt,...)print(('[bs_survivor_link] %s: '..fmt):format(GetPlayerName(src)or tostring(src),...))end
+-- Rate limit on top of the busy lock and the cooldown: one despawn / call back request a second per player, so a
+-- scripted spam of refused requests cannot keep the walker scans and KVP reads running.
+local parkHits={}
+local function parkSpam(src)
+    local now=GetGameTimer()
+    if now-(parkHits[src]or -10000)<1000 then return true end
+    parkHits[src]=now
+    return false
+end
+AddEventHandler('playerDropped',function()parkHits[source]=nil end)
+
+BSB.RegisterCallback('link:despawn',function(src)
+    if parkSpam(src)then return err(Lp(src,'link.e_park_spam'))end
+    return guarded(src,function()
+        if C.despawnEnabled==false then return err(Lp(src,'link.e_park_off'))end
+        local p=player(src);local rec=links[src]
+        if not rec or not rec.ped or not DoesEntityExist(rec.ped)then return err(Lp(src,'link.e_no_companion'))end
+        if rec.life.status~='alive'then return err(Lp(src,'link.e_park_hurt'))end
+        -- The 1 s tick may not have seen him go under the down line yet: read the body, not the record.
+        if rec.ready and GetEntityHealth(rec.ped)<=125 then return err(Lp(src,'link.e_park_hurt'))end
+        -- Sitting in a car seat: he gets out first (Orders > Exit vehicle), so no seat or car is left half-owned.
+        if GetVehiclePedIsIn(rec.ped,false)~=0 then return err(Lp(src,'link.e_park_vehicle'))end
+        local wait=parkWait(p.userId)
+        if wait>0 then return err(Lp(src,'link.e_park_wait',{s=wait}))end
+        local combat=tonumber(C.despawnCombatSeconds)or 20
+        if rec.lastClaw and os.time()-(rec.lastClaw.at or 0)<combat then return err(Lp(src,'link.e_park_combat'))end
+        local range=tonumber(C.despawnWalkerRange)or 15.0
+        if range>0 and (nearestWalker(GetEntityCoords(rec.ped),range)or nearestWalker(GetEntityCoords(GetPlayerPed(src)),range))then
+            return err(Lp(src,'link.e_park_combat'))
+        end
+        if exports.bs_inventory:LinkBusy(src)then return err(Lp(src,'link.e_park_busy'))end
+        local entry={charId=rec.char.id,name=rec.char.first_name..' '..rec.char.last_name,command=rec.command,stance=rec.stance,ammoMode=rec.ammoMode,revision=rec.revision,at=os.time()}
+        local user=p.userId
+        -- The parked record goes in BEFORE the fade: if the player drops or the resource stops during it, the
+        -- drop/stop handler saves and removes the body as usual and he stays despawned on the next join.
+        setParked(user,entry)
+        rec.parking=true
+        local fade=math.floor(math.max(0,math.min(5000,tonumber(C.despawnFadeMs)or 1200)))
+        if fade>0 then
+            -- busy[src] is held for the whole fade, so the 1 s tick, walker claws and every other route skip him.
+            TriggerClientEvent('bs:link:fade',src,NetworkGetNetworkIdFromEntity(rec.ped),rec.appearanceToken,false,fade)
+            Wait(fade)
+            if links[src]~=rec then return err(Lp(src,'link.e_no_companion'))end -- dropped / removed meanwhile; drop handler saved him
+            if not DoesEntityExist(rec.ped)or rec.life.status~='alive'or(rec.ready and GetEntityHealth(rec.ped)<=125)
+                or GetVehiclePedIsIn(rec.ped,false)~=0 then
+                rec.parking=nil;setParked(user,nil)
+                if DoesEntityExist(rec.ped)then TriggerClientEvent('bs:link:fade',src,NetworkGetNetworkIdFromEntity(rec.ped),rec.appearanceToken,true,0)end
+                return err(Lp(src,'link.e_park_hurt'))
+            end
+        end
+        local health=rec.ready and GetEntityHealth(rec.ped)or 0
+        if not persist(src,rec)then
+            rec.parking=nil;setParked(user,nil)
+            if fade>0 then TriggerClientEvent('bs:link:fade',src,NetworkGetNetworkIdFromEntity(rec.ped),rec.appearanceToken,true,0)end
+            return err(Lp(src,'link.e_park_save'))
+        end
+        remove(src,false,C.despawnKeepsSquad~=false)
+        parkReadyAt[p.userId]=os.time()+(tonumber(C.despawnCooldown)or 30)
+        parkLog(src,'companion %s despawned (hp %d, order %s/%s)',entry.charId,health,tostring(entry.command),tostring(entry.stance))
+        return {ok=true,label=Lp(src,'link.parked',{name=entry.name})}
+    end)
+end)
+
+BSB.RegisterCallback('link:callBack',function(src,spot)
+    if parkSpam(src)then return err(Lp(src,'link.e_park_spam'))end
+    return guarded(src,function()
+        if C.despawnEnabled==false then return err(Lp(src,'link.e_park_off'))end
+        local p=player(src)
+        if links[src]then return err(Lp(src,'link.e_park_has'))end
+        local entry=getParked(p.userId)
+        if not entry then return err(Lp(src,'link.e_no_parked'))end
+        local wait=parkWait(p.userId)
+        if wait>0 then return err(Lp(src,'link.e_park_wait',{s=wait}))end
+        -- He comes back on foot beside you; from a car seat the spot search would land on the road or the bonnet.
+        if GetVehiclePedIsIn(GetPlayerPed(src),false)~=0 then return err(Lp(src,'link.e_callback_vehicle'))end
+        local id=tonumber(entry.charId)
+        if not id then setParked(p.userId,nil);return err(Lp(src,'link.e_no_parked'))end
+        -- You are playing him now (logged in as that survivor): the parked record has nothing left to call back.
+        if id==p.charId then setParked(p.userId,nil);return err(Lp(src,'link.e_no_parked'))end
+        if reservations[id]or exports.bs_core:GetPlayerByCharId(id)then return err(Lp(src,'link.e_park_active'))end
+        local char=exports.bs_core:LinkCharacter(src,id)
+        if not char then setParked(p.userId,nil);return err(Lp(src,'link.e_no_parked'))end
+        local life,recoveryError=savedLife(src,char)
+        if recoveryError then return err(recoveryError)end
+        if life and life.status~='alive'then setParked(p.userId,nil);return err(Lp(src,'link.e_park_recovering'))end
+        -- The client picks the spot (ground, water and wall checks need the game world); the server only accepts a
+        -- spot next to you and in your routing bucket, then the owning client settles him on the ground.
+        local me=GetEntityCoords(GetPlayerPed(src))
+        local radius=(tonumber(C.callbackRadius)or 6.0)+1.5
+        local at
+        if type(spot)=='table'and tonumber(spot.x)and tonumber(spot.y)and tonumber(spot.z)then
+            local v=vector3(spot.x+0.0,spot.y+0.0,spot.z+0.0)
+            if #(v.xy-me.xy)<=radius and math.abs(v.z-me.z)<=4.0 then at={x=v.x,y=v.y,z=v.z+1.0,h=tonumber(spot.h)or 0.0}end
+        end
+        if not at then return err(Lp(src,'link.e_no_spot'))end
+        reservations[id]=src
+        -- parkPending: a drop or resource stop while the body is being built leaves him despawned (record kept)
+        -- and does not take him out of the squad; spawn() rolls the half-built body back itself.
+        parkPending[src]=true
+        local okSpawn,rec=pcall(spawn,src,char,at,life,entry)
+        parkPending[src]=nil
+        if not okSpawn or not rec or links[src]~=rec then return err(Lp(src,'link.e_park_spawn'))end
+        setParked(p.userId,nil)
+        parkReadyAt[p.userId]=os.time()+(tonumber(C.despawnCooldown)or 30)
+        TriggerClientEvent('bs:link:settle',src,NetworkGetNetworkIdFromEntity(rec.ped),rec.appearanceToken,at.x,at.y,at.z-1.0)
+        if GetResourceState('bs_factions')=='started'then pcall(function()exports.bs_factions:LinkedSquadRefresh(id)end)end
+        parkLog(src,'companion %s called back at %.1f %.1f %.1f',id,at.x,at.y,at.z-1.0)
+        return {ok=true,label=Lp(src,'link.called_back',{name=entry.name})}
+    end)
+end)
+
+-- Summoning the parked survivor from the roster instead also ends the parked record.
+local function parkedInfo(src)
+    local p=player(src);if not p then return nil end
+    local entry=getParked(p.userId)
+    if entry and links[src]and links[src].char.id==tonumber(entry.charId)then setParked(p.userId,nil);entry=nil end
+    -- Logged in as the parked survivor himself: he is you now, nothing to call back.
+    if entry and tonumber(entry.charId)==p.charId then setParked(p.userId,nil);entry=nil end
+    return entry and {charId=entry.charId,name=entry.name,wait=parkWait(p.userId),at=entry.at,command=entry.command,stance=entry.stance}or nil
+end
+LinkPark={info=parkedInfo}

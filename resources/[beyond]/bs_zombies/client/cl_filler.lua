@@ -16,7 +16,8 @@ local pending = {}       -- [token] = record
 local queue = {}         -- records waiting to be sent
 local promoTimes = {}    -- acked promotions, GetGameTimer()
 local sentTimes = {}
-local stats = { spawned = 0, removed = 0, promoted = 0, refused = 0, noSpot = 0, refusedBy = {} }
+local stats = { spawned = 0, removed = 0, promoted = 0, refused = 0, noSpot = 0, noCollision = 0,
+                heldSeen = 0, refusedBy = {} }
 local area = { want = 0, effective = 0, kind = 'wilds', id = nil, hot = nil, at = 0 }
 local GROUP = GetHashKey('BS_FILLER')
 
@@ -96,10 +97,28 @@ local function removeFiller(f)
     end
 end
 
-local function fadeOut(f, ms)
+-- True while the player could actually watch this ped go. Frustum only, no occlusion test: cheap, and a
+-- walker behind a wall but in front of the camera is not worth a shape test every quarter second.
+local function seen(ped, range)
+    if not DoesEntityExist(ped) then return false end
+    local limit = range or tonumber(F().seenRange) or 60.0
+    if #(GetEntityCoords(ped) - GetEntityCoords(PlayerPedId())) > limit then return false end
+    return IsEntityOnScreen(ped)
+end
+
+-- `masked` means the networked twin is already standing in this ped's place, so the fade is covered and can
+-- run at once. Without one there is nothing to cover the gap, so the ped is left walking until it is off
+-- screen or far away. A walker dissolving in plain view reads as a bug, because it is one.
+-- `range` overrides how far counts as in view for the hold; the cleanup pass uses a much longer one than a
+-- promotion swap, because a walker 200 m down a street is still plainly visible.
+local function fadeOut(f, ms, masked, range)
     local ped = f.ped
     f.leaving = true
     CreateThread(function()
+        if DoesEntityExist(ped) and not masked then
+            local hold = now() + (tonumber(F().holdSeenMs) or 15000)
+            while now() < hold and seen(ped, range) do Wait(250) end
+        end
         if DoesEntityExist(ped) then
             FreezeEntityPosition(ped, true)
             SetEntityCollision(ped, false, false)
@@ -139,9 +158,31 @@ local function aboveRoad(c, road)
     return c.z > road.z + 4.0 + d * 0.15
 end
 
+-- Collision has to be streamed before any ground probe means anything, and filler is placed 55-165 m out
+-- (spawnMin/spawnMax) where it usually is not. Request it and give it a short, configurable while; a
+-- candidate whose collision never arrives is rejected, so the next pass tries somewhere else rather than
+-- the pass placing peds on untested ground. cl_spawner.lua does the same thing for networked spawns.
+local function collisionReady(x, y, z)
+    local found = GetGroundZFor_3dCoord(x, y, z, false)
+    if found then return true end
+    RequestCollisionAtCoord(x, y, z)
+    local deadline = now() + math.max(0, math.floor(tonumber(F().collisionWaitMs) or 250))
+    while now() < deadline do
+        Wait(0)
+        found = GetGroundZFor_3dCoord(x, y, z, false)
+        if found then return true end
+        RequestCollisionAtCoord(x, y, z)
+    end
+    return false
+end
+
+-- A floor more than 3 m below the candidate means the candidate is a roof, a balcony or a walkway. A probe
+-- that cannot answer (collision still not streamed) counts as a roof: refusing an unknown spot costs one
+-- candidate, trusting it puts a walker on a rooftop.
 local function aboveLowerSurface(c)
     local found, lower = GetGroundZFor_3dCoord(c.x, c.y, c.z - 3.0, false)
-    return found and lower and c.z - lower > 3.0
+    if not found or not lower then return true end
+    return c.z - lower > 3.0
 end
 
 local function inSafeZone(x, y)
@@ -161,7 +202,10 @@ local function nearAnyPlayer(x, y, minD)
     return false
 end
 
-local function seen(c)
+-- Would a spot be visible to the player if a ped stood on it? Used only to pick placements, so it pays for a
+-- line-of-sight probe. Named apart from seen(ped, range) above: two file-locals called `seen` meant every
+-- later call reached the coord version, including the one in refused() that passes a ped handle.
+local function spotVisible(c)
     local onScreen = GetScreenCoordFromWorldCoord(c.x, c.y, c.z + 1.0)
     if not onScreen then return false end
     local cam = GetFinalRenderedCamCoord()
@@ -171,6 +215,12 @@ local function seen(c)
 end
 
 local function standable(x, y, z, road)
+    -- Nothing below is trustworthy without collision at the road level this candidate is measured against
+    -- Probed from just above the road level, like cl_spawner.lua, so a spot uphill of the node still answers
+    if not collisionReady(x, y, road.z + 3.0) then
+        stats.noCollision = (stats.noCollision or 0) + 1
+        return nil
+    end
     for _, flags in ipairs({ 16, 0 }) do
         local found, c = GetSafeCoordForPed(x, y, z, true, flags)
         if found and c and ((c.x - x) ^ 2 + (c.y - y) ^ 2) <= 20.0 * 20.0 then
@@ -195,7 +245,7 @@ local function findSpot(at)
     -- off the centre line, toward the pavement
     local c = standable(road.x + (math.random() - 0.5) * 14.0, road.y + (math.random() - 0.5) * 14.0, road.z, road)
     if not c then return nil end
-    if inSafeZone(c.x, c.y) or nearAnyPlayer(c.x, c.y, minD) or seen(c) then return nil end
+    if inSafeZone(c.x, c.y) or nearAnyPlayer(c.x, c.y, minD) or spotVisible(c) then return nil end
     return c, road
 end
 
@@ -346,15 +396,26 @@ CreateThread(function()
             end
 
             local cleanup = tonumber(cfg.cleanupDistance) or 180.0
-            local gone = {}
+            local cleanupSeen = tonumber(cfg.cleanupSeenRange) or 250.0
+            local gone, leaving = {}, {}
             for ped, f in pairs(filler) do
                 if not f.promoting and not f.leaving then
-                    if not DoesEntityExist(ped) or IsEntityDead(ped) or #(GetEntityCoords(ped) - at) > cleanup then
+                    if not DoesEntityExist(ped) or IsEntityDead(ped) then
                         gone[#gone + 1] = f
+                    elseif #(GetEntityCoords(ped) - at) > cleanup then
+                        leaving[#leaving + 1] = f
                     end
                 end
             end
+            -- A ped that is gone or dead is nothing to watch disappear, so it still goes at once
             for _, f in ipairs(gone) do removeFiller(f) end
+            -- One past cleanupDistance also goes, but never in front of the player: fadeOut holds it while it
+            -- is on screen within cleanupSeenRange (at most holdSeenMs) and only then dissolves it. This path
+            -- used to DeleteEntity on the spot, which is one of the two ways walkers vanished in plain sight.
+            for _, f in ipairs(leaving) do
+                if seen(f.ped, cleanupSeen) then stats.heldSeen = stats.heldSeen + 1 end
+                fadeOut(f, tonumber(cfg.fadeMs) or 300, false, cleanupSeen)
+            end
 
             -- Filler gets whatever the pool has left after everything else
             local peds = poolCount()
@@ -392,7 +453,12 @@ local function promote(f, reason, hit, target)
         if nearDeath(p.x, p.y) then fadeOut(f, 600) return end
     end
     local t = now()
-    if hit and #f.hits < 3 then f.hits[#f.hits + 1] = hit; f.lastHitAt = t end
+    -- Hits are stamped so a replay can drop the stale ones (hitMaxAgeMs) when the promotion took a while
+    if hit and #f.hits < math.max(1, math.floor(tonumber(F().maxHits) or 3)) then
+        hit.at = t
+        f.hits[#f.hits + 1] = hit
+        f.lastHitAt = t
+    end
     if f.promoting then return end
     if not hit and f.refusedUntil and t < f.refusedUntil then return end
     f.promoting, f.reason, f.target = true, reason, target
@@ -410,16 +476,27 @@ local function refused(f, why)
         fadeOut(f, F().refusedFadeMs or 1500)
         return
     end
+    -- The server has answered, so no late ack can arrive under this token: drop it before a retry reuses the record
+    if f.token then pending[f.token] = nil end
     f.promoting, f.token, f.sentAt = false, nil, nil
-    f.refusedUntil = now() + 8000
+    -- A refusal is almost always the server being momentarily full, not a verdict on this walker. It may ask
+    -- again promoteRetries times; only then is it closed for good (sentOnce). Without a retry the hits below
+    -- could never be replayed, because the sender refuses to resend a closed record.
+    f.tries = (f.tries or 0) + 1
+    f.sentOnce = f.tries > math.max(0, math.floor(tonumber(F().promoteRetries) or 1))
+    f.refusedUntil = now() + math.max(0, math.floor(tonumber(F().refusedRetryMs) or 8000))
     stats.refused = stats.refused + 1
     stats.refusedBy[tostring(why)] = (stats.refusedBy[tostring(why)] or 0) + 1
     if not DoesEntityExist(f.ped) then removeFiller(f) return end
     -- A walker that cannot become real must not stand next to the player as a harmless dummy
     local d = #(GetEntityCoords(f.ped) - GetEntityCoords(PlayerPedId()))
     if #f.hits > 0 or d < 15.0 then
-        f.hits = {}
-        fadeOut(f, F().refusedFadeMs or 1500)
+        -- The hits stay on the record: rounds already fired into this walker are replayed on its networked
+        -- twin when a later attempt succeeds (swap, capped by hitMaxAgeMs). Clearing them here is what made
+        -- a shot walker look invincible.
+        -- It cannot be made real yet, but dissolving it under the player's nose is worse than leaving it
+        -- walking: it is already set to try again. Only fade one the player cannot see.
+        if seen(f.ped, tonumber(F().refusedSeenRange) or 40.0) then idle(f) else fadeOut(f, F().refusedFadeMs or 1500) end
     else
         idle(f)
     end
@@ -471,18 +548,25 @@ local function swap(f, id, net)
     local ped = f.ped
     if DoesEntityExist(ped) then
         if twin then SetEntityNoCollisionEntity(ped, twin, false) end
-        fadeOut(f, F().fadeMs or 300)
+        -- The twin arrived: fade straight away, it is hidden behind the real walker. No twin (the wait ran
+        -- out) means fadeOut holds this ped until the player looks away instead of melting it on the spot.
+        fadeOut(f, F().fadeMs or 300, twin ~= nil)
     else
         removeFiller(f)
     end
 
-    -- Hits taken as filler land on the real walker once it is known here, so the body and loot exist
+    -- Hits taken as filler land on the real walker once it is known here, so the body and loot exist. A hit
+    -- kept across a refusal and a retry is still replayed, but only while it is fresh: nothing dies here of
+    -- damage it took minutes ago (hitMaxAgeMs).
     if #f.hits > 0 then
         local wait = now() + 1500
         while not (Zed.live and Zed.live[id]) and now() < wait do Wait(50) end
+        local maxAge = math.max(0, math.floor(tonumber(F().hitMaxAgeMs) or 20000))
         for _, h in ipairs(f.hits) do
-            TriggerServerEvent('bs:z:dmg', id, h.region or 'torso', h.headshot and 1 or 0, h.weapon or 0, h.dist or 0.0)
-            Wait(60)
+            if not h.at or now() - h.at <= maxAge then
+                TriggerServerEvent('bs:z:dmg', id, h.region or 'torso', h.headshot and 1 or 0, h.weapon or 0, h.dist or 0.0)
+                Wait(60)
+            end
         end
         f.hits = {}
     end
@@ -579,7 +663,8 @@ CreateThread(function()
                         SetEntityHealth(ped, f.hp)
                         local recent = f.lastHitAt and t - f.lastHitAt < 400
                         local hit
-                        if not recent and veh == 0 then
+                        -- Mid-swing the melee contact detector (cl_melee.lua) owns the hit; counting it here too would double it
+                        if not recent and veh == 0 and not IsPedPerformingMeleeAction(me) then
                             local _, w = GetCurrentPedWeapon(me, true)
                             hit = { region = 'torso', headshot = false, weapon = w or 0, dist = d }
                         end
@@ -630,35 +715,36 @@ local function onShot()
 end
 AddEventHandler('bs:weapons:shot', function() onShot() end)
 
-local function onSwing()
-    local me = PlayerPedId()
-    local at = GetEntityCoords(me)
-    local fwd = GetEntityForwardVector(me)
-    local range = D.meleeRange or 2.4
-    local cosHalf = math.cos(math.rad(D.meleeHalfAngle or 60.0))
-    local best, bestD
+-- Melee on filler is detected in cl_melee.lua, in the same pass as networked walkers, so one swing hits one walker.
+-- These two are its view of the filler list.
+function Zed.FillerNear(at, range)
+    local out = {}
+    if count == 0 then return out end
+    local r2 = range * range
     for ped, f in pairs(filler) do
-        if DoesEntityExist(ped) and not f.leaving then
-            local v = GetEntityCoords(ped) - at
-            local d = #v
-            if d <= range and d > 0.01 and (v.x / d) * fwd.x + (v.y / d) * fwd.y > cosHalf and (not bestD or d < bestD) then
-                best, bestD = f, d
-            end
+        if not f.leaving and DoesEntityExist(ped) and not IsEntityDead(ped) then
+            local p = GetEntityCoords(ped)
+            local dx, dy, dz = p.x - at.x, p.y - at.y, p.z - at.z
+            if dx * dx + dy * dy + dz * dz <= r2 then out[#out + 1] = ped end
         end
     end
-    if not best then return end
-    local aim = GetEntityCoords(best.ped) + vector3(0.0, 0.0, 0.45)
-    local region, headshot = 'torso', false
-    if Zombies.RegionForImpact then region, headshot = Zombies.RegionForImpact(best.ped, aim) end
-    local _, w = GetCurrentPedWeapon(me, true)
-    promote(best, 'hit', { region = region, headshot = headshot, weapon = w or 0, dist = bestD })
+    return out
+end
+
+-- A melee contact on a filler: promote it and keep the hit for replay on its networked twin
+function Zed.FillerMeleeHit(ped, hit)
+    local f = filler[ped]
+    if not f or f.leaving or type(hit) ~= 'table' then return false end
+    promote(f, 'hit', { region = hit.region or 'torso', headshot = hit.headshot == true,
+        weapon = hit.weapon or 0, dist = hit.dist or 0.0 })
+    return true
 end
 
 CreateThread(function()
-    local wasShooting, wasSwinging, aimAt = false, false, 0
+    local wasShooting, aimAt = false, 0
     while true do
         if count == 0 then
-            wasShooting, wasSwinging = false, false
+            wasShooting = false
             Wait(500)
         else
             Wait(0)
@@ -666,9 +752,6 @@ CreateThread(function()
             local shooting = IsPedShooting(me)
             if shooting and not wasShooting then onShot() end
             wasShooting = shooting
-            local swinging = IsPedPerformingMeleeAction(me)
-            if swinging and not wasSwinging then onSwing() end
-            wasSwinging = swinging
             local t = now()
             if t - aimAt > 100 then
                 aimAt = t
@@ -731,9 +814,9 @@ RegisterNetEvent('bs:z:filler:diag', function(sv)
         ('   players %s | net cap %s (%s) | player scale x%.2f | networked within 120m of you %s')
             :format(tostring(sv.players or '?'), tostring(sv.cap or '?'), tostring(sv.capWhy or '?'),
                     tonumber(sv.scale) or 1.0, tostring(sv.near or '?')),
-        ('   spawned %d removed %d promoted %d refused %d (%s) | no spot %d | queued %d')
+        ('   spawned %d removed %d promoted %d refused %d (%s) | no spot %d | no collision %d | held in view %d | queued %d')
             :format(stats.spawned, stats.removed, stats.promoted, stats.refused, table.concat(refusedBy, ' '),
-                    stats.noSpot, #queue),
+                    stats.noSpot, stats.noCollision or 0, stats.heldSeen or 0, #queue),
     }
     if sv.refused then lines[#lines + 1] = '   server refusals: ' .. tostring(sv.refused) end
     for _, line in ipairs(lines) do

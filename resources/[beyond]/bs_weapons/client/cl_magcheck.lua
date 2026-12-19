@@ -13,17 +13,37 @@ end
 
 -- Resolving a clip that is really there
 
--- Same idea as resolveWorkAnim in cl_main.lua
-local resolved, resolvedChecked = nil, false
+-- Same idea as resolveWorkAnim in cl_main.lua, one answer cached per weapon group: a rifle must not
+-- end up playing the pistol clip just because the pistol was checked first.
+local resolved = {}
 
-local function resolveAnim()
-    if resolvedChecked then return resolved end
-    resolvedChecked = true
+local GROUPS = { 'GROUP_RIFLE', 'GROUP_SMG', 'GROUP_SHOTGUN', 'GROUP_SNIPER', 'GROUP_MG',
+    'GROUP_HEAVY', 'GROUP_PISTOL', 'GROUP_STUNGUN' }
+
+local function groupOf(hash)
+    local g = GetWeapontypeGroup(hash)
+    for _, name in ipairs(GROUPS) do
+        if g == GetHashKey(name) then return name end
+    end
+    return nil
+end
+
+--- True when this candidate is meant for that group. No groups = catch-all.
+local function fits(candidate, group)
+    if not candidate.groups then return true end
+    if not group then return false end
+    for _, name in ipairs(candidate.groups) do if name == group then return true end end
+    return false
+end
+
+local function resolveAnim(group)
+    local key = group or 'any'
+    if resolved[key] ~= nil then return resolved[key] or nil end
 
     local candidates = (Weapons.MagCheck and Weapons.MagCheck.anims) or {}
 
     for _, c in ipairs(candidates) do
-        if c and c.dict and DoesAnimDictExist(c.dict) then
+        if c and c.dict and fits(c, group) and DoesAnimDictExist(c.dict) then
             if not HasAnimDictLoaded(c.dict) then RequestAnimDict(c.dict) end
             local waited = 0
             while not HasAnimDictLoaded(c.dict) and waited < 1200 do
@@ -31,19 +51,22 @@ local function resolveAnim()
             end
 
             if HasAnimDictLoaded(c.dict) then
+                -- A dict can exist without holding the clip, so the clip itself is measured.
                 local ok, duration = pcall(GetAnimDuration, c.dict, c.clip)
                 if ok and type(duration) == 'number' and duration > 0.0 then
-                    resolved = c
-                    print(('^2[BeyondSurvival]^7 (weapons) magazine-check animation: %s / %s')
-                        :format(c.dict, c.clip))
-                    return resolved
+                    resolved[key] = c
+                    print(('^2[BeyondSurvival]^7 (weapons) magazine-check animation for %s: %s / %s')
+                        :format(key, c.dict, c.clip))
+                    return c
                 end
             end
         end
     end
 
     -- No clip resolved: the check still works and shows the count after the same delay, just without animation
-    print('^3[BeyondSurvival]^7 (weapons) no magazine-check animation resolved - the check will be silent')
+    resolved[key] = false
+    print(('^3[BeyondSurvival]^7 (weapons) no magazine-check animation resolved for %s - the check will be silent')
+        :format(key))
     return nil
 end
 
@@ -65,6 +88,10 @@ local function describe(clip, max)
 end
 
 -- The check
+
+function Weapons.MagazineWorkClip(hash)
+    return resolveAnim(groupOf(hash))
+end
 
 -- True when this weapon has a magazine to look into at all
 local function hasMagazine(ped, hash)
@@ -94,12 +121,18 @@ function Weapons.CheckMagazine(ped, hash)
     checking = true
 
     CreateThread(function()
-        local anim = resolveAnim()
-        local time = cfg.time or 2200
+        local anim = resolveAnim(groupOf(hash))
+        local time = cfg.time or 2600
 
         if anim then
             TaskPlayAnim(ped, anim.dict, anim.clip, 4.0, -4.0, time,
                 anim.flag or 48, 0.0, false, false, false)
+            -- Slowed down, the reload reads as a look rather than a reload. The clip is a weapon clip,
+            -- so the gun stays in the hands and posed; that is the whole reason these dicts are used.
+            local speed = tonumber(cfg.speed) or 0.65
+            if speed > 0.0 and speed ~= 1.0 then
+                SetEntityAnimSpeed(ped, anim.dict, anim.clip, speed)
+            end
         end
 
         -- The readout lands mid-gesture: look is how far into the animation the mag is up where the character can see it
@@ -116,13 +149,28 @@ function Weapons.CheckMagazine(ped, hash)
                 or GetMaxAmmoInClip(current, hash, true) or 0
             local reserve = math.max(0, (GetAmmoInPedWeapon(current, hash) or 0) - clip)
 
-            local magText = cfg.exact
-                and ('%d / %d'):format(clip, max)
-                or describe(clip, max)
+            -- Magazines as items: no counts, the fill is told in words (cl_magazines.lua).
+            if not (Weapons.MagLook and Weapons.MagLook(hash, clip, max)) then
+                local magText = cfg.exact
+                    and ('%d / %d'):format(clip, max)
+                    or describe(clip, max)
 
-            notify(clip > 0 and 'info' or 'warn',
-                L(reserve == 1 and 'wp.mag_check_one' or 'wp.mag_check', { mag = magText, n = reserve }),
-                cfg.notifyTime or 3000)
+                notify(clip > 0 and 'info' or 'warn',
+                    L(reserve == 1 and 'wp.mag_check_one' or 'wp.mag_check', { mag = magText, n = reserve }),
+                    cfg.notifyTime or 3000)
+            end
+
+            -- The gun itself, not only what is in it. cl_handling holds the condition of the one in hand,
+            -- and it is told in words for the same reason the magazine is: you are looking, not counting.
+            if Weapons.Handling and Weapons.Handling.enabled and Weapons.Condition then
+                local c = Weapons.Condition()
+                if c then
+                    local word = c > 80 and 'hand.cond_good' or c > 55 and 'hand.cond_worn'
+                        or c > 25 and 'hand.cond_poor' or 'hand.cond_gone'
+                    notify(c > 55 and 'info' or 'warn',
+                        L('hand.cond_line', { state = L(word) }), cfg.notifyTime or 3000)
+                end
+            end
         end
 
         -- The rest of the gesture: seating the magazine again

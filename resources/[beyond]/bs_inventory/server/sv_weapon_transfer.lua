@@ -12,12 +12,12 @@ local function serial()
     return ('AT-%x-%08x-%08x'):format(os.time(), math.random(0, 0x7fffffff), math.random(0, 0x7fffffff))
 end
 
-local function transfer(src, weaponSlot, expectedSerial, mount, attachment, item, mode, profile, cosmetic, stickerRules)
+local function transfer(src, weaponSlot, expectedSerial, mount, attachment, item, mode, profile, cosmetic)
     if GetInvokingResource() ~= 'bs_weapons' then return { ok = false } end
     src, weaponSlot = tonumber(src), math.tointeger(tonumber(weaponSlot))
     if not src or not weaponSlot or type(expectedSerial) ~= 'string' or expectedSerial == ''
         or type(mount) ~= 'string' or #mount > 32 or type(attachment) ~= 'string'
-        or (mode ~= 'profile' and mode ~= 'stickers' and not Items.Get(item)) or (mode ~= 'fit' and mode ~= 'remove' and mode ~= 'profile' and mode ~= 'cosmeticUpdate' and mode ~= 'stickers') then return { ok = false } end
+        or (mode ~= 'profile' and not Items.Get(item)) or (mode ~= 'fit' and mode ~= 'remove' and mode ~= 'profile' and mode ~= 'cosmeticUpdate') then return { ok = false } end
     local inv, player = T.of(src)
     if not inv or not player or Inv.TradeLock[src] or Inv.TradeLockedOwner[tostring(player.charId)]
         or T.pending(inv) > 0 then return { ok = false, error = 'Inventory is busy.' } end
@@ -52,28 +52,7 @@ local function transfer(src, weaponSlot, expectedSerial, mount, attachment, item
                 end
             end
         elseif mode == 'cosmeticUpdate' then return { ok = false } end
-        if mode == 'stickers' then
-            if type(profile) ~= 'table' or #profile > 5 then return {ok=false,error='Too many weapon stickers.'} end
-            local cleaned, count = {}, 0
-            for index, sticker in pairs(profile) do
-                if type(index) ~= 'number' or index % 1 ~= 0 or index < 1 or index > #profile
-                    or type(sticker) ~= 'table' or not (stickerRules and stickerRules.designs or {skull=true,star=true,hazard=true})[sticker.design]
-                    or not ({receiver_left=true,receiver_right=true,stock_left=true,magazine_left=true})[sticker.surface] then return {ok=false,error='Invalid weapon sticker.'} end
-                local value = {design=sticker.design,surface=sticker.surface}
-                for key,bounds in pairs({u={-1,1},v={-1,1},size={0.015,0.06},rotation={-180,180}}) do
-                    local n = sticker[key]
-                    if type(n) ~= 'number' or n ~= n or n < bounds[1] or n > bounds[2] then return {ok=false,error='Sticker placement is outside the supported surface.'} end
-                    value[key] = n
-                end
-                local colour=sticker.colour or '#FFFFFF'
-                local opacity=sticker.opacity==nil and 1 or sticker.opacity
-                if type(colour)~='string'or not colour:match('^#%x%x%x%x%x%x$')or type(opacity)~='number'or opacity~=opacity or opacity<.1 or opacity>1 then return {ok=false,error='Invalid sticker colour or opacity.'}end
-                value.colour,value.opacity=colour:upper(),opacity
-                count=count+1;cleaned[index]=value
-            end
-            if count ~= #profile then return {ok=false,error='Invalid sticker list.'} end
-            meta.weaponStickers = cleaned
-        elseif mode == 'profile' then
+        if mode == 'profile' then
             if type(profile) ~= 'table' or type(profile.name) ~= 'string' or #profile.name > 48
                 or profile.name:find('[%c]') or type(profile.tint) ~= 'number' or profile.tint % 1 ~= 0
                 or profile.tint < 0 or profile.tint > 31 then return { ok = false, error = 'Invalid weapon profile.' } end
@@ -184,7 +163,7 @@ local function storedMounts(meta,catalogue)
         metadata=copy(instance.metadata or {}),durability=instance.durability,
         position=copy(legacy.position),rotation=copy(legacy.rotation),scale=legacy.scale or 1}}
 end
-local function workshop(src,weaponSlot,expectedSerial,profile,mounts,stickers,limits,catalogue)
+local function workshop(src,weaponSlot,expectedSerial,profile,mounts,limits,catalogue)
     if GetInvokingResource()~='bs_weapons'then return {ok=false}end
     src,weaponSlot=tonumber(src),math.tointeger(tonumber(weaponSlot))
     if not src or not weaponSlot or type(expectedSerial)~='string'or expectedSerial==''or type(limits)~='table'or type(catalogue)~='table'then return {ok=false}end
@@ -258,23 +237,6 @@ local function workshop(src,weaponSlot,expectedSerial,profile,mounts,stickers,li
             if type(profile)~='table'or type(profile.name)~='string'or #profile.name>48 or profile.name:find('[%c]')or not finite(profile.tint)or profile.tint%1~=0 or profile.tint<0 or profile.tint>31 then return {ok=false,error='Invalid weapon profile.'}end
             meta.customName,meta.tint=profile.name,profile.tint
         end
-        if stickers~=nil then
-            if not array(stickers,5)then return {ok=false,error='Too many weapon stickers.'}end
-            local clean={}
-            for _,sticker in ipairs(stickers)do
-                if type(sticker)~='table'or not (limits.stickerDesigns or {skull=true,star=true,hazard=true})[sticker.design]or not ({receiver_left=true,receiver_right=true,stock_left=true,magazine_left=true})[sticker.surface]then return {ok=false,error='Invalid sticker design or surface.'}end
-                local value={design=sticker.design,surface=sticker.surface}
-                for key,bounds in pairs({u={-1,1},v={-1,1},size={.015,.06},rotation={-180,180}})do
-                    local n=sticker[key];if not finite(n)or n<bounds[1]or n>bounds[2]then return {ok=false,error='Invalid sticker placement.'}end;value[key]=n
-                end
-                local colour=sticker.colour or '#FFFFFF'
-                local opacity=sticker.opacity==nil and 1 or sticker.opacity
-                if type(colour)~='string'or not colour:match('^#%x%x%x%x%x%x$')or type(opacity)~='number'or opacity~=opacity or opacity<.1 or opacity>1 then return {ok=false,error='Invalid sticker colour or opacity.'}end
-                value.colour,value.opacity=colour:upper(),opacity
-                clean[#clean+1]=value
-            end
-            meta.weaponStickers=clean
-        end
         local draft=copy(inv);draft.slots=slots
         if Inv.Weight(draft)>inv.maxWeight+.001 then return {ok=false,error='Your bag is too heavy to return these pieces.'}end
         local queries={}
@@ -312,9 +274,5 @@ exports('WeaponCosmetic',function(src,slot,expectedSerial,id,item,mode,placement
         local transform=copy(placement or {});transform.id=id;transform.key=mode=='update'and mounts[found].key or nil
         if mode=='fit'then mounts[#mounts+1]=transform else mounts[found]=transform end
     end
-    return workshop(src,slot,expectedSerial,nil,mounts,nil,options,options.catalogue)
-end)
-
-exports('UpdateWeaponStickers',function(src,slot,expectedSerial,stickers,rules)
-    return transfer(src,slot,expectedSerial,'','',nil,'stickers',stickers,nil,rules)
+    return workshop(src,slot,expectedSerial,nil,mounts,options,options.catalogue)
 end)

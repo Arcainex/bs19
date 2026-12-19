@@ -88,16 +88,7 @@ html[data-theme] .board__head h2,
 html[data-theme] .sheet__title,
 html[data-theme] .fieldmed__title,
 html[data-theme] .boosters__title { background: var(--t-head-bg); padding: var(--t-head-pad); color: var(--t-head-ink, var(--bone)); font-size: 12px; }
-html[data-theme] .skillbook,
-html[data-theme] .skillbook button,
-html[data-theme] .skillbook p { font-family: var(--t-f-text); }
-html[data-theme] .skillbook h1,
-html[data-theme] .skillbook h2 { font-family: var(--t-f-title); font-weight: 400; letter-spacing: var(--t-title-ls); }
-html[data-theme] .skillbook__eyebrow,
-html[data-theme] .skillbook__node > span,
-html[data-theme] .skillbook__category > span { font-family: var(--t-f-head); letter-spacing: var(--t-head-ls); }
-html[data-theme] .skillbook__node h3 { font-family: var(--t-f-head); font-weight: var(--t-head-w); }
-html[data-theme] .skillbook__head strong { font-family: var(--t-f-mono); }
+/* Skills tab: skills.css reads the --t-f-* faces itself. */
 
 /* Character select and creator */
 html[data-theme] .sel__title,

@@ -1,0 +1,95 @@
+/* Carter's Inventory: MISSION LOG tab (js/missions.js builds the DOM). Restyle only, every rule under .carter.
+   The legacy clipboard cards become dark panels; the clip, torn edge, tilt and rubber stamps are dropped for flat chips. */
+
+.carter .mlog {
+    --amber: var(--c-red); --bone: var(--c-text); --dust: var(--c-dim); --good: var(--c-green); --line: var(--c-line);
+    --t-acc: 232, 72, 59; /* rgb of --c-red, for the legacy rgba() tints */
+    padding: 0 16px 16px; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: var(--c-radius);
+    color: var(--c-text); font-family: var(--c-font-body); scrollbar-color: var(--c-red) transparent;
+}
+.carter .mlog::-webkit-scrollbar-thumb { background: var(--c-red); border-radius: 0; }
+.carter .mlog::-webkit-scrollbar-track { background: transparent; box-shadow: none; }
+
+/* toolbar: totals, group chips, status chips, sort, search, density */
+.carter .mlog .mlog__bar { margin: 0 -16px 14px; padding: 14px 16px 12px; gap: 10px; border-bottom: 1px solid var(--c-line);
+    background: linear-gradient(var(--c-panel-2), var(--c-panel-2)), var(--c-bg); }
+.carter .mlog .mlog__sum { gap: var(--c-gap); }
+.carter .mlog .mlog__sum span { align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid var(--c-line); border-radius: var(--c-radius);
+    background: rgba(0, 0, 0, .25); color: var(--c-dim); font: 600 13px/1 var(--c-font-head); letter-spacing: .14em; }
+.carter .mlog .mlog__sum b { font: 700 28px/1 var(--c-font-mono); color: var(--c-red); }
+.carter .mlog .mlog__sum .s-rdy b { color: var(--c-green); }
+.carter .mlog .mlog__sum .s-done b { color: var(--c-dim); }
+.carter .mlog .mlog__row { gap: 5px; }
+.carter .mlog .mlog__chip { padding: 7px 11px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(255, 255, 255, .04);
+    color: var(--c-dim); font: 600 13px/1 var(--c-font-head); letter-spacing: .1em; }
+.carter .mlog .mlog__chip i { margin-left: 6px; font-style: normal; font-family: var(--c-font-mono); opacity: .8; }
+.carter .mlog .mlog__chip:hover { color: var(--c-text); border-color: var(--c-dim); }
+.carter .mlog .mlog__chip.on { color: #fff; background: var(--c-red); border-color: var(--c-red); }
+.carter .mlog .mlog__sel, .carter .mlog .mlog__q { height: 31px; padding: 0 10px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(0, 0, 0, .35);
+    color: var(--c-text); font: 600 13px/1 var(--c-font-head); letter-spacing: .1em; text-transform: uppercase; }
+.carter .mlog .mlog__sel option { background: var(--c-bg); color: var(--c-text); }
+.carter .mlog .mlog__q::placeholder { color: var(--c-dim); }
+.carter .mlog .mlog__q:focus, .carter .mlog .mlog__sel:focus { border-color: var(--c-red); }
+
+/* section headers */
+.carter .mlog .mlog__list { gap: 12px; }
+.carter .mlog .mlog__group { margin: 4px 0 0; padding: 0 0 8px; gap: 8px; border-bottom: 1px solid var(--c-line); color: var(--c-text);
+    font: 700 18px/1 var(--c-font-head); letter-spacing: .06em; text-transform: uppercase; }
+.carter .mlog .mlog__group:hover { color: var(--c-text); }
+.carter .mlog .mlog__caret { width: 14px; color: var(--c-red); font-size: 14px; }
+.carter .mlog .mlog__group i { padding: 3px 7px; border: 1px solid var(--c-line); border-radius: var(--c-radius); color: var(--c-dim); font: 700 12px/1 var(--c-font-mono); }
+.carter .mlog .mlog__cards { gap: 8px; padding: 4px 0 6px; }
+
+/* cards */
+.carter .mlog .mlog__card { padding: 14px 16px 14px 18px; color: var(--c-text); font-family: var(--c-font-body); transform: none; clip-path: none;
+    background: linear-gradient(140deg, rgba(255, 255, 255, .05), transparent 60%), var(--c-panel-2);
+    border: 1px solid var(--c-line); border-left: 3px solid var(--c-dim); border-radius: var(--c-radius); box-shadow: none; }
+.carter .mlog .mlog__card.is-active { border-left-color: var(--c-red); }
+.carter .mlog .mlog__card.is-complete { border-left-color: var(--c-green); }
+.carter .mlog .mlog__card.is-claimed { filter: none; opacity: .55; }
+.carter .mlog .mlog__card.is-ready { border-color: var(--c-green); box-shadow: inset 0 0 0 1px var(--c-green); }
+.carter .mlog .mlog__clip { display: none; }
+.carter .mlog .mlog__pin { top: 13px; left: 14px; color: var(--c-dim); font-size: 18px; }
+.carter .mlog .mlog__pin:hover, .carter .mlog .mlog__pin.on { color: var(--c-red); }
+.carter .mlog .mlog__card.is-pinned { border-top-color: var(--c-red); }
+.carter .mlog .mlog__head { padding-left: 22px; padding-right: 130px; }
+.carter .mlog .mlog__head b { border-bottom: 0; font: 700 22px/1.1 var(--c-font-head); letter-spacing: .04em; color: var(--c-text); }
+.carter .mlog .mlog__stamp { top: 14px; right: 16px; padding: 5px 10px; transform: none; opacity: 1; border: 1px solid var(--c-line); border-radius: var(--c-radius);
+    color: var(--c-dim); background: rgba(0, 0, 0, .25); font: 700 12px/1 var(--c-font-head); letter-spacing: .14em; }
+.carter .mlog .mlog__card.is-active .mlog__stamp { color: var(--c-red); border-color: var(--c-red); background: var(--c-red-dim); }
+.carter .mlog .mlog__card.is-complete .mlog__stamp, .carter .mlog .mlog__card.is-claimed .mlog__stamp { color: var(--c-green); border-color: var(--c-green); background: transparent; }
+
+/* progress */
+.carter .mlog .mlog__prog { height: 16px; margin: 12px 0 4px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(0, 0, 0, .3); overflow: hidden; }
+.carter .mlog .mlog__prog span { background: var(--c-red); }
+.carter .mlog .mlog__card.is-complete .mlog__prog span, .carter .mlog .mlog__card.is-claimed .mlog__prog span { background: var(--c-green); }
+.carter .mlog .mlog__prog em { right: 7px; top: 0; font: 700 11px/14px var(--c-font-mono); color: var(--c-text); text-shadow: 0 1px 2px #000; }
+
+/* steps */
+.carter .mlog .mlog__card ul { margin: 12px 0 6px; font: 400 14px/1.3 var(--c-font-body); }
+.carter .mlog .mlog__card li { gap: 10px; margin: 7px 0; }
+.carter .mlog .mlog__card li.ok { color: var(--c-dim); }
+.carter .mlog .mlog__box { width: 16px; height: 16px; border: 1px solid var(--c-dim); border-radius: var(--c-radius); color: var(--c-green); font: 700 12px/14px var(--c-font-mono); }
+.carter .mlog .mlog__card li.ok .mlog__box { border-color: var(--c-green); background: rgba(0, 0, 0, .25); }
+
+/* reward */
+.carter .mlog .mlog__rw { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--c-line); }
+.carter .mlog .mlog__rw em { font: 600 12px/1 var(--c-font-head); font-style: normal; letter-spacing: .14em; color: var(--c-dim); }
+.carter .mlog .mlog__rw > div { gap: 6px; margin-top: 8px; }
+.carter .mlog .mlog__item { width: 70px; padding: 6px 4px 5px; border: 1px solid var(--c-line); border-radius: var(--c-radius);
+    background: linear-gradient(140deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02) 70%), rgba(0, 0, 0, .25); }
+.carter .mlog .mlog__item small { max-width: 62px; margin-top: 3px; color: var(--c-dim); font: 600 11px/1.1 var(--c-font-head); letter-spacing: .04em; text-transform: uppercase; }
+.carter .mlog .mlog__x { top: -7px; right: -6px; padding: 2px 4px; border-radius: var(--c-radius); background: var(--c-red); color: #fff; font: 700 10px/1 var(--c-font-mono); }
+
+/* turn in */
+.carter .mlog .mlog__btn { margin: 14px 0 2px; min-width: 200px; padding: 11px 24px; transform: none; border: 1px solid var(--c-red); border-radius: var(--c-radius);
+    background: var(--c-red); color: #fff; font: 700 16px/1 var(--c-font-head); letter-spacing: .16em; }
+.carter .mlog .mlog__btn:hover { transform: none; background: var(--c-red); filter: brightness(1.12); }
+.carter .mlog .mlog__hint { margin-top: 6px; text-align: left; font: 400 12px/1.4 var(--c-font-body); font-style: normal; color: var(--c-dim); }
+.carter .mlog .mlog__empty { color: var(--c-dim); font: 400 14px/1.4 var(--c-font-body); font-style: normal; }
+
+/* compact density */
+.carter .mlog .dense .mlog__card { padding: 10px 14px 10px 16px; }
+.carter .mlog .dense .mlog__head b { font-size: 18px; }
+.carter .mlog .dense .mlog__item { width: 56px; }
+.carter .mlog .dense .mlog__btn { font-size: 14px; padding: 8px 18px; margin-top: 8px; }

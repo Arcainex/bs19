@@ -99,6 +99,20 @@ Config.Permissions = {
 -- Push the configured log level into the logger once config is parsed.
 if BS and BS.Log then BS.Log.level = Config.Framework.logLevel end
 
+-- Standing NPCs (traders, trainers, camp NPCs) are put on the surface under them once its collision streams in.
+-- Used by exports.bs_core:SettlePedOnGround (client/cl_ground.lua) and the /npcground admin check.
+Config.NpcGround = {
+    probeRise          = 2.0,    -- metres above the authored feet height where the surface search starts
+    probeDrop          = 4.0,    -- metres below it where the search stops (an upper floor never drops to the terrain)
+    collisionTimeoutMs = 5000,   -- wait this long for collision, then retry later
+    settleMs           = 1500,   -- let the ped come to rest on the surface before it is frozen
+    retryMs            = 4000,   -- gap between retries for an NPC that could not be seated yet
+    standHeight        = 1.0,    -- /npcground: a standing ped's root is about this high over the surface
+    tolerance          = 0.25,   -- /npcground: more than this off counts as floating or sunk
+    debugRadius        = 80.0,   -- /npcground default radius
+    debugLabelMs       = 15000,  -- /npcground draws labels over the NPCs this long
+}
+
 Config.Crumbs = {
     enabled = true,
     keep = 40,         -- entries kept

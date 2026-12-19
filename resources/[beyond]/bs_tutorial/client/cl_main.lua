@@ -161,6 +161,7 @@ local function play(i)
     local token, ch = Tour.token, Tour.list[i]
     clearDemo()
     local a, b = clearCam(ch.a, ch.b), clearCam(ch.b, ch.a)
+    if not Tour.on or Tour.token ~= token then return end   -- exited or skipped while the camera points were checked
     TutUtil.camTo(a.pos, a.look, 0)
     TutUtil.camTo(b.pos, b.look, math.floor(S.chapterSeconds * 1000))
     send({ action = 'chapter', index = i, seconds = S.chapterSeconds })

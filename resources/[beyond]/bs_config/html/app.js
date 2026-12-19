@@ -3,7 +3,7 @@
   const RES = (window.GetParentResourceName ? GetParentResourceName() : 'bs_config');
   const $ = (id) => document.getElementById(id);
   const RESET = '__reset__';
-  const S = { schema: [], byId: {}, defaults: {}, cats: [], profiles: [], active: 'Default', isOwner: false,
+  const S = { schema: [], byId: {}, defaults: {}, cats: [], testIds: [], profiles: [], active: 'Default', isOwner: false,
               view: 'Default', overrides: {}, pending: {}, cat: 'zombies', query: '', builtin: true,
               mode: (() => { try { return localStorage.getItem('bsConfigMode') || 'simple'; } catch (e) { return 'simple'; } })() };
 
@@ -54,6 +54,7 @@
     const q = S.query.trim().toLowerCase();
     if (q) return S.schema.filter(e => (e.label + ' ' + TX(e.label) + ' ' + e.path + ' ' + e.desc + ' ' + e.res).toLowerCase().includes(q));
     if (S.cat === '_modified') return S.schema.filter(e => S.overrides[e.id] !== undefined || S.pending[e.id] !== undefined);
+    if (S.cat === '_test') { const w = new Set(S.testIds || []); return S.schema.filter(e => w.has(e.id)); }
     return S.schema.filter(e => e.cat === S.cat);
   }
 
@@ -126,14 +127,41 @@
     S.schema.forEach(e => { counts[e.cat] = (counts[e.cat] || 0) + 1; if (S.overrides[e.id] !== undefined || S.pending[e.id] !== undefined) mods[e.cat] = (mods[e.cat] || 0) + 1; });
     const totalMod = Object.values(mods).reduce((a, b) => a + b, 0);
     const it = (id, label, right) => `<div class="it${S.cat === id && !S.query ? ' on' : ''}" data-cat="${id}"><span>${esc(label)}</span>${right}</div>`;
-    $('rail').innerHTML = S.cats.map(c => it(c.id, TX(c.label), mods[c.id] ? `<i class="m">${mods[c.id]}/${counts[c.id] || 0}</i>` : `<i>${counts[c.id] || 0}</i>`)).join('')
-      + '<div class="sep"></div>' + extRail(it) + it('_modified', T('cfg.rail.modified', 'Modified only'), `<i class="m">${totalMod}</i>`)
+    // Features to test: private-build only. The public build ships BSConfig.TestIds empty, and with
+    // nothing in the list the tab is not drawn at all.
+    const nTest = (S.testIds || []).filter(id => S.byId[id]).length;
+    // c.hidden: a category whose rows live inside an extension page instead of a rail tab of their
+    // own (Scavenging & loot). It still counts, searches and shows under "Modified only".
+    $('rail').innerHTML = S.cats.filter(c => !c.hidden).map(c => it(c.id, TX(c.label), mods[c.id] ? `<i class="m">${mods[c.id]}/${counts[c.id] || 0}</i>` : `<i>${counts[c.id] || 0}</i>`)).join('')
+      + '<div class="sep"></div>' + extRail(it)
+      + (nTest ? it('_test', T('cfg.rail.test', 'Features to test'), `<i>${nTest}</i>`) : '')
+      + it('_modified', T('cfg.rail.modified', 'Modified only'), `<i class="m">${totalMod}</i>`)
       + it('_profiles', T('cfg.rail.profiles', 'Profiles'), `<i>${S.profiles.length}</i>`) + it('_audit', T('cfg.rail.audit', 'Audit log'), '<i>&#8635;</i>');
   }
 
   // Extension pages (html/ext_*.js push into window.BSConfigExt).
-  const EXT = () => window.BSConfigExt || [];
-  function extRail(it) { return EXT().filter(x => !S.cats.some(c => c.id === x.id)).map(x => it(x.id, x.label, '<i>&#9881;</i>')).join(''); }
+  // A page can end up registered twice: a cached index.html that still lists its script twice, or the
+// frame re-injected without a reload. Keep the first of each id so the rail never doubles up.
+  const EXT = () => {
+    const seen = {}, out = [];
+    for (const x of (window.BSConfigExt || [])) {
+      if (x && x.id && !seen[x.id]) { seen[x.id] = true; out.push(x); }
+    }
+    return out;
+  };
+  function extRail(it) { return EXT().filter(x => !S.cats.some(c => c.id === x.id)).map(x => it(x.id, TX(x.label), '<i>&#9881;</i>')).join(''); }
+
+  // Schema rows for one category, as HTML, so an extension page can host them (see ext_loot.js).
+  // The click/input/change handlers at the bottom of this file are on `document`, so the controls
+  // work wherever the rows are placed; setPending's simple-mode redraw is skipped for the '_'
+  // prefixed extension ids, so the page it is drawn in survives an edit.
+  function rowsFor(catId) {
+    const list = S.schema.filter(e => e.cat === catId);
+    if (!list.length) return '';
+    const groups = {};
+    list.forEach(e => { const g = e.path.split('.').slice(0, -1).join('.') || e.path; (groups[g] = groups[g] || []).push(e); });
+    return Object.entries(groups).map(([g, arr]) => `<div class="card"><h4>${esc(g)}</h4>${arr.map(rowHtml).join('')}</div>`).join('');
+  }
 
   function control(e) {
     const v = eff(e.id);
@@ -167,7 +195,9 @@
     if (S.mode === 'simple' && !S.query) return renderSimple();
     const list = visible();
     if (!list.length) { m.innerHTML = `<div class="empty">${esc(T('cfg.nomatch', 'No setting matches.'))}</div>`; return; }
-    const title = S.query ? esc(T('cfg.search_title', 'Search: {q} ({n})', { q: S.query, n: list.length })) : esc(TX((S.cats.find(c => c.id === S.cat) || { label: 'Modified' }).label));
+    const title = S.query ? esc(T('cfg.search_title', 'Search: {q} ({n})', { q: S.query, n: list.length }))
+      : S.cat === '_test' ? esc(T('cfg.rail.test', 'Features to test'))
+      : esc(TX((S.cats.find(c => c.id === S.cat) || { label: 'Modified' }).label));
     const groups = {};
     list.forEach(e => { const g = S.query ? TX((S.cats.find(c => c.id === e.cat) || {}).label) : e.path.split('.').slice(0, -1).join('.') || e.path; (groups[g] = groups[g] || []).push(e); });
     m.innerHTML = `<h2 class="cat">${title}</h2>` + Object.entries(groups).map(([g, arr]) => `<div class="card"><h4>${esc(g)}</h4>${arr.map(rowHtml).join('')}</div>`).join('');
@@ -373,7 +403,7 @@
   });
 
   const configClone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
-  window.BSConfigUI = { value: id => configClone(eff(id)), schema: () => configClone(S.schema),
+  window.BSConfigUI = { value: id => configClone(eff(id)), schema: () => configClone(S.schema), rows: rowsFor,
     setValue: (id,value) => { if (!S.byId[id]) return false; setPending(id,configClone(value)); return true; }, rpc, esc, T, TX, toast, modal: (t, b, btns) => modal(t, b, btns), closeModal: () => closeModal(), confirmBox: (a, b) => confirmBox(a, b) };
 
   if (window.BSI18n) BSI18n.onChange(() => { if (!$('app').classList.contains('hidden') && S.schema.length) { closeModal(); render(); } });
@@ -385,9 +415,10 @@
     if (d.action === 'open') {
       const x = d.data;
       S.schema = x.schema || []; S.byId = {}; S.schema.forEach(e => S.byId[e.id] = e);
-      S.defaults = x.defaults || {}; S.cats = x.categories || []; applyState(x);
+      S.defaults = x.defaults || {}; S.cats = x.categories || []; S.testIds = x.testIds || []; applyState(x);
       S.view = x.active; S.overrides = x.overrides || {}; S.pending = {};
       if (!S.cats.find(c => c.id === S.cat) && !S.cat.startsWith('_')) S.cat = (S.cats[0] || {}).id;
+      if (S.cat === '_test' && !S.testIds.length) S.cat = (S.cats[0] || {}).id;
       $('app').classList.remove('hidden'); setMode(S.mode);
     } else if (d.action === 'close') { closeModal(); $('app').classList.add('hidden'); }
   });

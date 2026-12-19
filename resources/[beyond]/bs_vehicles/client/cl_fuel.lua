@@ -3,6 +3,7 @@
 Fuel = {}
 
 local tank = nil            -- local copy while driving
+local tankRevision = 0
 local lastTick = 0
 local lastReport = 0
 local spluttering = false
@@ -33,6 +34,9 @@ local function drainPerSecond(vehicle, record)
     local engine = partOf(record, 'engine') / 100.0
     rate = rate * (1.0 + (1.0 - engine) * 0.5)
 
+    -- Fuel pump and auxiliary tank (cl_scavenge.lua); 1.0 while Vehicles.Parts.enabled is off
+    if VehPartsFuelMult then rate = rate * VehPartsFuelMult() end
+
     return rate
 end
 
@@ -40,10 +44,21 @@ end
 
 AddEventHandler('bs:vehicles:entered', function(record)
     tank = record and record.fuel or nil
+    tankRevision = record and record.fuelRevision or 0
     lastTick = GetGameTimer()
     lastReport = GetGameTimer()
     spluttering = false
 end)
+
+local function syncTank(plate, level, revision)
+    local current = Veh.current
+    if not current or current.plate ~= plate or type(level) ~= 'number'
+        or type(revision) ~= 'number' or revision <= tankRevision then return end
+    current.fuel, current.fuelRevision = level, revision
+    tank, tankRevision = level, revision
+    lastTick = GetGameTimer()
+end
+RegisterNetEvent('bs:vehicles:tankChanged', syncTank)
 
 AddEventHandler('bs:vehicles:left', function()
     tank = nil
@@ -60,7 +75,8 @@ CreateThread(function()
         -- Only the driver simulates the tank; a passenger would fight the driver's numbers.
         if not (vehicle and vehicle ~= 0
                 and GetPedInVehicleSeat(vehicle, -1) == ped
-                and tank and Veh.current) then
+                and tank and Veh.current and Veh.Plate(vehicle) == Veh.current.plate) then
+            lastTick = GetGameTimer()
             goto continue
         end
 
@@ -103,7 +119,8 @@ CreateThread(function()
                 if math.random() < 0.06 then
                     SetVehicleEngineOn(vehicle, false, true, true)
                     Wait(math.random(120, 420))
-                    if DoesEntityExist(vehicle) and tank > 0.05 then
+                    if DoesEntityExist(vehicle) and Veh.current and Veh.current.plate == Veh.Plate(vehicle)
+                        and GetPedInVehicleSeat(vehicle, -1) == ped and tank and tank > 0.05 then
                         SetVehicleEngineOn(vehicle, true, true, false)
                     end
                 end
@@ -112,13 +129,15 @@ CreateThread(function()
             end
 
             -- Report on a timer, not every tick.
-            if nowMs - lastReport >= (Vehicles.Settings.reportInterval or 5000) then
+            if nowMs - lastReport >= (Vehicles.Settings.reportInterval or 5000)
+                and DoesEntityExist(vehicle) and Veh.current and Veh.Plate(vehicle) == Veh.current.plate
+                and GetPedInVehicleSeat(vehicle, -1) == ped then
                 lastReport = nowMs
                 -- Body/engine health ride along with fuel so crash damage persists.
                 TriggerServerEvent('bs:vehicles:report', Veh.plate, tank,
                     Wear and Wear.Snapshot() or nil,
                     GetVehicleBodyHealth(vehicle), GetVehicleEngineHealth(vehicle),
-                    Wear and Wear.TyreSnapshot() or nil)
+                    Wear and Wear.TyreSnapshot() or nil, tankRevision)
 
                 local at = GetEntityCoords(vehicle)
                 TriggerServerEvent('bs:vehicles:position', Veh.plate,
@@ -143,9 +162,9 @@ function Fuel.Pour(vehicle)
     refuelling = true
 
     -- Items and tank checked by the server first, so nobody kneels for nothing.
-    local pre = BSB.Await('vehicles:siphonCheck', 8000, plate)
+    local pre = BSB.Await('vehicles:refuelCheck', 8000, plate)
     if not pre or not pre.ok then
-        TriggerEvent('bs:ui:notify', { type = 'warn', message = (pre and pre.error) or L('fuel.nothing_drain'), duration = 3200 })
+        TriggerEvent('bs:ui:notify', { type = 'warn', message = (pre and pre.error) or L('fuel.nothing_pour'), duration = 3200 })
         refuelling = false
         return
     end
@@ -168,10 +187,7 @@ function Fuel.Pour(vehicle)
     local result = BSB.Await('vehicles:refuel', 8000, plate)
 
     if result and result.ok then
-        if Veh.current and Veh.current.plate == plate then
-            Veh.current.fuel = result.fuel
-            if tank then tank = result.fuel end
-        end
+        syncTank(plate, result.fuel, result.fuelRevision)
         TriggerEvent('bs:ui:notify', {
             type = 'success',
             message = L('fuel.level', { pct = math.floor(result.fuel) }),

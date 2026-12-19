@@ -70,7 +70,6 @@ local function sameTransform(a,b)
 end
 BSB.RegisterCallback('weapons:workshopSave',function(src,weapon,expectedSerial,data)
     if Weapons.Settings.editorEnabled==false then return {ok=false,error='The weapon cosmetic editor is disabled.'}end
-    if Weapons.RefreshStickerCatalogue then Weapons.RefreshStickerCatalogue()end
     if busy[src]or type(data)~='table'then return {ok=false,error='Workshop is busy.'}end
     local slot,meta=held(src,weapon,expectedSerial)
     if not slot then return {ok=false,error=meta}end
@@ -78,7 +77,6 @@ BSB.RegisterCallback('weapons:workshopSave',function(src,weapon,expectedSerial,d
     local proposed=data.mounts
     if proposed==nil then proposed=current end
     local limits=Weapons.CosmeticLimits()
-    limits.stickerDesigns=Weapons.StickerDesignRules and Weapons.StickerDesignRules().designs or nil
     local mounts=Weapons.ValidCosmeticMounts(proposed,math.max(limits.maxMounts,#current))
     if not mounts then return {ok=false,error='A cosmetic piece is outside the configured limits.'}end
     if #mounts>0 and not Weapons.Cosmetics.weapons[weapon]then return {ok=false,error='Cosmetic mounts are not configured for this weapon.'}end
@@ -86,26 +84,16 @@ BSB.RegisterCallback('weapons:workshopSave',function(src,weapon,expectedSerial,d
         local old={};for _,m in ipairs(current)do old[m.key]=m end
         for _,m in ipairs(mounts)do if not old[m.key]or not sameTransform(m,old[m.key])then return {ok=false,error='Cosmetic mounts are disabled; existing pieces can only be kept or removed.'}end end
     end
-    local entries=data.entries
-    if entries~=nil then
-        entries=Weapons.ValidStickers(weapon,entries)
-        if not entries then return {ok=false,error='A sticker is outside its supported surface.'}end
-        if not Weapons.Stickers.enabled and #entries>0 then
-            local old=Weapons.ValidStickers(weapon,meta.weaponStickers or {})or {}
-            if json.encode(entries)~=json.encode(old)then return {ok=false,error='Stickers are disabled; existing stickers can only be kept or cleared.'}end
-        end
-    end
     local profile
     if data.name~=nil or data.tint~=nil then
         profile={name=data.name or meta.customName or '',tint=data.tint==nil and (meta.tint or 0)or data.tint}
     end
     busy[src]=true
-    local ok,result=pcall(function()return exports.bs_inventory:WeaponWorkshop(src,slot,expectedSerial,profile,mounts,entries,limits,catalogue())end)
+    local ok,result=pcall(function()return exports.bs_inventory:WeaponWorkshop(src,slot,expectedSerial,profile,mounts,limits,catalogue())end)
     busy[src]=nil
     if not ok then print('[bs_weapons] workshop save failed: '..tostring(result));return {ok=false,error='Could not save the workshop changes.'}end
     if result and result.ok then
         Weapons.PublishCosmetic(src,weapon,result.metadata)
-        if Weapons.PublishStickers then Weapons.PublishStickers(src,weapon,result.metadata)end
     end
     return result or {ok=false}
 end)

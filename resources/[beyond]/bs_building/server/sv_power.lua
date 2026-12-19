@@ -119,7 +119,7 @@ local function tickMinute()
         local g = genOf(r)
         if g and r.built then
             local d = r.data
-            local before = math.floor(tonumber(d.fuel) or 0)
+            local changed = d.on == true
             local net = r.net or { out = 0, used = 0 }
             if d.on then
                 -- top up from the jerrycan slot before the tank runs dry
@@ -145,12 +145,14 @@ local function tickMinute()
                 local share = net.out > 0 and math.min(1, net.used / net.out) or 1
                 for _, b in ipairs(d.bats or {}) do
                     if (tonumber(b.charge) or 0) > 0 then
-                        b.charge = math.max(0, b.charge - (tonumber(S.batteryDrainMin) or 1) * share)
+                        local charge = math.max(0, b.charge - (tonumber(S.batteryDrainMin) or 1) * share)
+                        changed = changed or charge ~= b.charge
+                        b.charge = charge
                         if b.charge <= 0 then dirty = true end
                     end
                 end
             end
-            if math.floor(tonumber(d.fuel) or 0) ~= before or d.on then Store.save(r); Store.push(r) end
+            if changed then Store.save(r); Store.push(r) end
         end
     end
 end
@@ -402,6 +404,58 @@ BSB.RegisterCallback('build:unwire', function(src, id)
     compute()
     return { ok = true, n = #list, back = back }
 end)
+
+-- /buildpower [radius]: staff diagnostic, printed in the server console. Shows what the server thinks
+-- about every generator, pole and powered device around you, and for a device with no power the nearest
+-- source, the distance, the reach and whether the two count as the same crew. Read this before guessing
+-- at a work light that will not come on.
+RegisterCommand('buildpower', function(src, args)
+    src = tonumber(src) or 0
+    if src ~= 0 and not (IsPlayerAceAllowed(src, 'bs.admin') or IsPlayerAceAllowed(src, 'bs.superadmin')) then return end
+    if not Store.ready then print('[bs_building] buildpower: the store is still loading') return end
+    local radius = math.max(1.0, math.min(200.0, tonumber(args and args[1]) or 30.0))
+    local at = src ~= 0 and Building.PedPos(src) or nil
+    if not at then print('[bs_building] buildpower: run this in game, the console has no position') return end
+    compute()
+    local list = Store.near(at.x, at.y, at.z, radius)
+    print(('[bs_building] power within %.0f m of %.0f %.0f %.0f, %d pieces in range'):format(radius, at.x, at.y, at.z, #list))
+    for _, r in ipairs(list) do
+        local d = P[r.piece]
+        if d and (d.generator or d.node or d.power) then
+            local net = r.net or {}
+            local what
+            if d.generator then
+                local out, mode = sourceOutput(r)
+                what = ('on=%s fuel=%.0f/%d reserve=%.0f gives=%d(%s) net out=%d used=%d batteries=%d'):format(
+                    tostring(r.data.on == true), tonumber(r.data.fuel) or 0, d.generator.tank, tonumber(r.data.res) or 0,
+                    out, tostring(mode), tonumber(net.out) or 0, tonumber(net.used) or 0, #(r.data.bats or {}))
+            elseif d.power then
+                what = ('needs=%d switch=%s'):format(d.power, r.data.lit ~= false and 'on' or 'off')
+            else
+                what = ('node, wires=%d net out=%d used=%d'):format(#Store.wiresOf(r.id), tonumber(net.out) or 0, tonumber(net.used) or 0)
+            end
+            print(('[bs_building] #%-5d %-17s built=%-5s power=%-5s owner=%-8s faction=%-8s %s'):format(
+                r.id, r.piece, tostring(r.built == true), tostring(r.pw == true), tostring(r.owner), tostring(r.fac), what))
+            if d.power and r.pw ~= true then
+                local best, bestD, crew
+                for _, n in ipairs(list) do
+                    local nd = P[n.piece]
+                    if nd and n.built and (nd.generator or nd.node) then
+                        local gap = Store.dist(n, r)
+                        if not bestD or gap < bestD then best, bestD, crew = n, gap, sameCrew(n, r) end
+                    end
+                end
+                if best then
+                    print(('[bs_building]       nearest source #%d %s at %.1f m, reach %.1f m, same crew %s, source has power %s'):format(
+                        best.id, best.piece, bestD, genOf(best) and (tonumber(S.powerRadius) or 20.0) or (tonumber(S.poleRadius) or 12.0),
+                        tostring(crew), tostring(best.pw == true)))
+                else
+                    print('[bs_building]       no generator, pole or junction box within the radius')
+                end
+            end
+        end
+    end
+end, false)
 
 -- Battery charging (bs_vehicles): a running, fuelled generator near the player
 exports('RunningGeneratorNear', function(src, radius)

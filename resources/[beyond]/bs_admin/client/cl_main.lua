@@ -279,6 +279,7 @@ local localActions = {
     end,
 
     noclip = function()
+        closeMenu()
         return { noclip = Noclip.Toggle() }
     end,
 
@@ -290,7 +291,7 @@ local localActions = {
     godmode = function()
         godmode = not godmode
         SetPlayerInvincible(PlayerId(), godmode)
-        SetEntityInvincible(PlayerPedId(), godmode)
+        SetEntityInvincible(PlayerPedId(), godmode or Noclip.active)
         return { godmode = godmode }
     end,
 
@@ -326,7 +327,7 @@ local localActions = {
     end,
     invisible = function()
         invisible = not invisible
-        SetEntityVisible(PlayerPedId(), not invisible, false)
+        SetEntityVisible(PlayerPedId(), not (invisible or Noclip.active), false)
         return { invisible = invisible }
     end,
 
@@ -1075,6 +1076,7 @@ end)
 
 -- Staff freeze. Re-applied every half second, since a ragdoll or a new ped would drop it.
 local frozenByStaff = false
+function Noclip.StaffOverrides() return invisible, godmode, frozenByStaff end
 RegisterNetEvent('bs:admin:freeze', function(on)
     frozenByStaff = on == true
     local ped = PlayerPedId()

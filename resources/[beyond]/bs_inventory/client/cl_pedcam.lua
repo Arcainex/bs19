@@ -16,6 +16,7 @@ local VIEW = {
 }
 
 local function destroy()
+    Cam.wardrobe = false
     Cam.active = false
 
     if Cam.handle then
@@ -23,20 +24,12 @@ local function destroy()
         DestroyCam(Cam.handle, true)
         Cam.handle = nil
     end
-
-    -- The timecycle modifier must be cleared too, or the world stays lit after the menu closes.
-    ClearTimecycleModifier()
-    SetUseHiDof()
-
-    -- The player may have a permanent gameplay filter. This menu owns the camera, not their look, so restore the saved filter on exit.
-    if GetResourceState('bs_ui') == 'started' then
-        pcall(function() exports.bs_ui:RestoreFilter() end)
-    end
 end
 
 Cam.Destroy = destroy
 
-function Cam.Start(subject)
+-- `preset` (optional) replaces VIEW for one start: Carter's Inventory passes Inventory.Carter.camera. Without it the framing above is used as before.
+function Cam.Start(subject, preset)
     if Cam.active then return end
 
     local ped = subject or PlayerPedId()
@@ -46,6 +39,15 @@ function Cam.Start(subject)
     local at = GetEntityCoords(ped)
     local heading = GetEntityHeading(ped)
     local view = VIEW
+    if type(preset) == 'table' then
+        view = {
+            distance = tonumber(preset.distance) or VIEW.distance,
+            cameraHeight = tonumber(preset.cameraHeight) or VIEW.cameraHeight,
+            aimHeight = tonumber(preset.aimHeight) or VIEW.aimHeight,
+            side = tonumber(preset.side) or VIEW.side,
+            fov = tonumber(preset.fov) or VIEW.fov,
+        }
+    end
 
     -- In a vehicle: pull back far enough to frame the whole car, aimed at its middle.
     local veh = GetVehiclePedIsIn(ped, false)
@@ -55,11 +57,11 @@ function Cam.Start(subject)
         at = GetEntityCoords(veh)
         heading = GetEntityHeading(veh)
         view = {
-            distance = math.max(VIEW.distance, size * 1.45),
+            distance = math.max(view.distance, size * 1.45),
             cameraHeight = (mx.z - mn.z) * 0.45,
             aimHeight = (mx.z - mn.z) * 0.15,
-            side = VIEW.side * math.max(1.0, size / 2.6),
-            fov = VIEW.fov,
+            side = view.side * math.max(1.0, size / 2.6),
+            fov = view.fov,
             far = size * 2.2,
         }
     end
@@ -75,7 +77,7 @@ function Cam.Start(subject)
 
     Cam.handle = CreateCamWithParams('DEFAULT_SCRIPTED_CAMERA',
         cx, cy, cz, 0.0, 0.0, 0.0, view.fov, false, 0)
-    if not Cam.handle then return end
+    if not Cam.handle or Cam.handle == 0 then Cam.handle = nil return end
 
     -- Aimed at a point offset like the camera, so the ped sits off-center in a straight-on shot instead of a three-quarter view.
     PointCamAtCoord(Cam.handle,
@@ -121,6 +123,16 @@ function Cam.Turn(delta)
 
     SetEntityHeading(ped, (GetEntityHeading(ped) + (delta or 0.0)) % 360.0)
 end
+
+exports('OpenWardrobeCamera', function()
+    if Cam.active then return false end
+    Cam.Start(PlayerPedId())
+    Cam.wardrobe = Cam.active
+    return Cam.wardrobe
+end)
+exports('CloseWardrobeCamera', function()
+    if Cam.wardrobe then destroy() end
+end)
 
 exports('PedCamActive', function() return Cam.active end)
 

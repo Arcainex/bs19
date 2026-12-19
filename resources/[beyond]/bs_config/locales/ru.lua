@@ -741,7 +741,7 @@ return {
     ['cfg.x.rc.bl_saved'] = 'Чёрный список сохранён',
     ['cfg.x.rc.xyzh'] = 'X / Y / Z / курс',
     ['cfg.t.convoys_enabled'] = 'Конвои включены',
-    ['cfg.t.allow_convoy_events_to_start_scheduled_and_admin_off_by_default'] = 'Разрешает запуск событий конвоя (по расписанию и от админа). По умолчанию выключено.',
+    ['cfg.t.allow_convoy_events_to_start_scheduled_and_admin_off_by_default_scheduled_convoys_need_this_and_convoy_scheduled_both_on'] = 'Разрешает запуск событий конвоя (по расписанию и от админа). По умолчанию выключено. Для конвоев по расписанию нужно включить это И «convoy: по расписанию».',
     ['cfg.t.headshot_only'] = 'Только выстрелы в голову',
     ['cfg.t.guns_kill_only_by_headshot_body_shots_stop_at_the_hp_floor_melee_ignores_this'] = 'Огнестрельное оружие убивает только выстрелом в голову; выстрелы в тело останавливаются на минимуме здоровья. Ближний бой не затрагивается.',
     ['cfg.t.zombie_health_x'] = 'Здоровье зомби x',

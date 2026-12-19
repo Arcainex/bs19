@@ -53,6 +53,7 @@ return {
     ['ev.nothing_happens'] = 'Nada acontece.',
     ['ev.admins_only'] = 'Só para administradores.',
     ['ev.no_convoy'] = 'Nenhum comboio em curso. /event start convoy',
+    ['ev.cv_sched'] = '[agenda do comboio] modo={mode} | Agendador ativo={m}, Comboios ativos={c}, comboio agendado={s} | agora: {now} | próximo: {next} | último adiamento: {skip} | último início: {start}',
     ['ev.started'] = '{what} #{id} iniciado.',
     ['ev.start_failed'] = 'Falhou: {why}. Tipos: airdrop, stash, convoy, horde',
     ['ev.stopped_n'] = '{n} evento(s) parado(s).',

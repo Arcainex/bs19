@@ -760,37 +760,41 @@ local function carriedWeight(inv)
 end
 Inv.CarriedWeight = carriedWeight
 
--- Looks a pack tier may use (indices into Clothing.PackLooks).
-local function packLooks(tier)
+-- New packs keep their own appearance choices; retired packs still use tier looks.
+local function packLookAllowed(def, index)
+    local look = Clothing.PackLooks and Clothing.PackLooks[index]
+    if not look or (look.tier or 1) > (tonumber(def.data.tier) or 1) then return false end
+    local family = def.data.packFamily
+    return not family or look.family == family or (not look.family and index == def.data.defaultLook)
+end
+
+local function packLooks(def)
     local out = {}
     for i, look in ipairs(Clothing.PackLooks or {}) do
-        if (look.tier or 1) <= (tier or 1) then out[#out + 1] = { i = i, id = look.id } end
+        if packLookAllowed(def, i) then out[#out + 1] = { i = i, id = look.id } end
     end
     return out
 end
 
-local function packFill(b)
-    local used = 0
-    for _, entry in pairs(b.slots or {}) do
-        local def = Items.Get(entry.item)
-        used = used + (tonumber(entry.w) or (def and def.w) or 1) * (tonumber(entry.h) or (def and def.h) or 1)
-    end
-    local total = math.max(1, (b.gridW or 1) * (b.gridH or 1))
-    local fill = math.min(1, used / total)
-    return fill, math.max(1, math.min(5, math.ceil(fill * 5)))
+local function selectedPackLook(def, metadata)
+    local tier = tonumber(def.data.tier) or 1
+    local fallback = def.data.defaultLook or (Clothing.PackDefaultLook or {})[tier] or 1
+    local selected = tonumber(metadata and metadata.look)
+    return selected and packLookAllowed(def, selected) and selected or fallback
 end
+
 local function bagView(inv, id)
     local b, e, def = wornBag(inv, id)
     if not b then return nil end
     local v = serialise(b)
     v.label, v.item, v.vest = def.label or e.item, e.item, def.data.vest or nil
+    v.bagId = b.bagId
     if id == 'backpack' then
         local tier = tonumber(def.data.tier) or 1
         v.tier = tier
-        v.looks = packLooks(tier)
-        v.look = tonumber(e.metadata.look) or def.data.defaultLook or (Clothing.PackDefaultLook or {})[tier] or 1
+        v.looks = packLooks(def)
+        v.look = selectedPackLook(def, e.metadata)
         v.hidden = e.metadata.hidden == true
-        v.fill, v.fillStage = packFill(b)
         v.family = def.data.packFamily
     end
     return v
@@ -804,15 +808,12 @@ local function packVisual(inv)
     local def = Items.Get(e.item)
     if not (def and def.data and def.data.bag) then return nil end
     local meta = e.metadata or {}
-    if meta.hidden then return { hidden = true } end
+    if meta.hidden then return { hidden = true, bagId = meta.bagId } end
     local tier = tonumber(def.data.tier) or 1
-    local idx = tonumber(meta.look) or def.data.defaultLook or (Clothing.PackDefaultLook or {})[tier]
+    local idx = selectedPackLook(def, meta)
     local look = idx and Clothing.PackLooks and Clothing.PackLooks[idx]
-    if not look or (look.tier or 1) > tier then return nil end
-    local b = wornBag(inv, 'backpack')
-    local fill, stage = 0, 1
-    if b then fill, stage = packFill(b) end
-    return { male = look.male, female = look.female, family = def.data.packFamily, fill = fill, fillStage = stage }
+    if not look or (look.tier or 1) > tier then return { bagId = meta.bagId } end
+    return { male = look.male, female = look.female, family = def.data.packFamily, bagId = meta.bagId }
 end
 
 -- Client-facing shape
@@ -895,6 +896,15 @@ function serialise(inv)
 
             -- Which body slot this goes on, so the panel can offer double-click to wear it. Only a hint; the server still validates.
             equipSlot = def.equipSlot,
+
+            -- Calibre, condition and how much is bolted on, for guns. bs_weapons owns all three, so it is
+            -- asked rather than guessed at; pcall because a server may be running without that resource.
+            gun = (def.data and def.data.weapon) and (function()
+                local ok, card = pcall(function()
+                    return exports.bs_weapons:ItemCard(GetHashKey(def.data.weapon), entry.metadata)
+                end)
+                return ok and card or nil
+            end)() or nil,
         }
     end
     return out
@@ -946,6 +956,13 @@ end)
 
 AddEventHandler('playerDropped', function() AmmoPending[source] = nil end)
 
+-- Magazines as items (bs_weapons). bs_weapons owns the switch, so a change made there is seen here too.
+function Inv.MagazinesOn()
+    if GetResourceState('bs_weapons') ~= 'started' then return false end
+    local ok, value = pcall(function() return exports.bs_weapons:MagazinesEnabled() end)
+    return ok and value == true
+end
+
 -- Reloading is an item transaction.
 BSB.RegisterCallback('inventory:reload', function(src, need)
     local inv = Inv.Of and Inv.Of(src)
@@ -980,6 +997,12 @@ BSB.RegisterCallback('inventory:reload', function(src, need)
     end
 
     if not item then return { ok = false, error = Lp(src, 'inv.e_no_rounds') } end
+
+    -- Magazines as items: a weapon fed from magazines reloads through bs_weapons, never from a box.
+    if Inv.MagazinesOn() then
+        local okM, managed = pcall(function() return exports.bs_weapons:MagManaged(model) end)
+        if okM and managed then return { ok = false, error = Lp(src, 'inv.e_no_rounds') } end
+    end
 
     -- Enough boxes to fill the mag, never more than one mag (size from bs_weapons config, extended mag aware).
     local per = tonumber(def.data.rounds) or 1
@@ -1063,6 +1086,8 @@ Inv.TradeInternals = {
     slotLimit = autoLimit,
     isBag = isBagSlot,
     bagSlots = bagSlotList,
+    -- Rows the worn backpack adds to the grid (sv_organise packs into base + these first).
+    packRows = function(inv) local ps = packSlot(); return ps and rowsOf(inv.slots[ps]) or 0 end,
     pending = function(inv) return pendingWrites[inv.id] or 0 end,
     evict = function(charId) cache[key('character', charId)] = nil end,
     persist = function(inv, slot) persistSlot(inv, slot) end,
@@ -1071,6 +1096,9 @@ Inv.TradeInternals = {
     openAs = function(src, invKey, pos) openContainers[src] = invKey; openedAt[src] = invKey and { pos = pos } or nil end,
     openKey = function(src) return openContainers[src] end,
 }
+
+-- The container, stash or bag this player has open (nil when none). bs_pause refuses Character select while one is.
+exports('OpenContainerKey', function(src) return openContainers[tonumber(src)] end)
 
 -- Callbacks
 
@@ -1292,15 +1320,25 @@ BSB.RegisterCallback('inventory:move', function(src, from, to, amount)
     local def = Items.Get(moving.item)
     local target = dstInv.slots[toSlot]
 
-    -- Weight check when the item crosses into another inventory.
+    local merging = target and target.item == moving.item and def and def.stack > 1
+    local transferred = merging and math.min(amount, math.max(0, def.stack - target.amount)) or amount
     if srcInv ~= dstInv then
-        local incoming = (def and def.weight or 0.5) * amount
-        if Inv.Weight(dstInv) + incoming > dstInv.maxWeight then
+        local delta = (def and def.weight or 0.5) * transferred
+        if target and not merging then
+            local outgoing = Items.Get(target.item)
+            delta = delta - (outgoing and outgoing.weight or 0.5) * target.amount
+        end
+        -- Only the side gaining weight can exceed its limit. Include both
+        -- worn containers when weight crosses a survivor's carry boundary.
+        local gaining = delta > 0 and dstInv or srcInv
+        local losing = delta > 0 and srcInv or dstInv
+        local gain = math.abs(delta)
+        if gain > 0 and Inv.Weight(gaining) + gain > gaining.maxWeight then
             return refuse(Lp(src, 'inv.e_heavy'))
         end
-        -- Into your pack from outside you: the whole load counts, not just the pack.
-        if dstInv.wornBy == inv and srcInv ~= inv and srcInv.wornBy ~= inv
-            and carriedWeight(inv) + incoming > inv.maxWeight then
+        local wearer = gaining.wornBy or (gaining.ownerType == 'character' and gaining)
+        if gain > 0 and wearer and losing ~= wearer and losing.wornBy ~= wearer
+            and carriedWeight(wearer) + gain > wearer.maxWeight then
             return refuse(Lp(src, 'inv.e_heavy'))
         end
     end
@@ -1310,10 +1348,9 @@ BSB.RegisterCallback('inventory:move', function(src, from, to, amount)
     if target == moving then
         movedAmount = 0
         -- Moved within its own slot (just a new spot in the grid). Coordinates were set above; nothing else changes.
-    elseif target and target.item == moving.item and def and def.stack > 1 then
+    elseif merging then
         -- Merge into the stack, up to its limit.
-        local room = def.stack - target.amount
-        local put = math.min(room, amount)
+        local put = transferred
         if put <= 0 then return refuse(Lp(src, 'inv.e_stack')) end
         movedAmount = put
         target.amount = target.amount + put
@@ -1379,6 +1416,28 @@ BSB.RegisterCallback('inventory:use', function(src, slot)
 
     local def = Items.Get(entry.item)
     if not def or not def.usable then return { ok = false, error = Lp(src, 'inv.e_cant_use') } end
+
+    -- Magazines as items: a magazine is packed by hand (bs_weapons does it), a box is tipped out into loose rounds.
+    if def.data and def.data.magazine then
+        if not Inv.MagazinesOn() then return { ok = false, error = Lp(src, 'inv.e_cant_use') } end
+        TriggerClientEvent('bs:weapons:magUse', src, tonumber(slot), entry.item)
+        return { ok = true, label = ItemLabel(entry.item, src), consumed = false }
+    end
+    if Mags and Mags.Boxes[entry.item] and def.data and tonumber(def.data.rounds) and Inv.MagazinesOn() then
+        local cal = Mags.Boxes[entry.item]
+        local round = Mags.RoundItem(cal, Weapons.MagSystem.calibres[cal].types[1])
+        local count = math.floor(tonumber(def.data.rounds))
+        local box = entry.item
+        local before = Inv.Count(src, round)
+        if count < 1 or not Inv.Give(src, round, count) then
+            -- Not all of it fits: what went in comes back out and the box stays shut.
+            local went = Inv.Count(src, round) - before
+            if went > 0 then Inv.Remove(src, round, went, true) end
+            return { ok = false, error = Lp(src, 'inv.mg_no_room') }
+        end
+        Inv.Remove(src, box, 1, true)
+        return { ok = true, label = ItemLabel(box, src), consumed = true }
+    end
 
     if def.data and def.data.radio and tonumber(slot)~=921 then return {ok=false,error='Equip this radio in its radio slot before using it.'}end
 
@@ -2064,7 +2123,7 @@ exports('GiveItem', function(src, item, amount, metadata, options)
     return Inv.Give(src, item, amount, type(metadata) == 'table' and metadata or nil,
         type(options) == 'table' and options.pickup == false)
 end)
-exports('RemoveItem', function(src, item, amount) return Inv.Remove(src, item, amount) end)
+exports('RemoveItem', function(src, item, amount, quiet) return Inv.Remove(src, item, amount, quiet == true) end)
 
 -- Booster / gadget loadout: the item itself sits in a 901+ slot, off the grid.
 
@@ -2306,6 +2365,33 @@ BSB.RegisterCallback('inventory:dropWorld', function(src, slot, amount, coords)
     broadcastDrop(drop, false)
 
     return { ok = true, drop = drop }
+end)
+
+-- Puts an item on the ground at a player's feet without it passing through the bag
+-- (bs_weapons: the magazine let go on a fast reload). Returns true when the drop exists.
+exports('DropAtFeet', function(src, item, amount, metadata)
+    src = tonumber(src)
+    local def = Items.Get(item)
+    local ped = src and GetPlayerPed(src)
+    if not def or not ped or ped == 0 then return false end
+
+    local at = GetEntityCoords(ped)
+    dropSeq = dropSeq + 1
+    local drop = {
+        id = ('d%d'):format(dropSeq),
+        bucket = GetPlayerRoutingBucket(src),
+        item = item,
+        label = def.label or item,
+        category = def.category or 'misc',
+        amount = math.max(1, math.floor(tonumber(amount) or 1)),
+        coords = { x = at.x, y = at.y, z = at.z - 0.95 },
+        at = os.time(),
+    }
+    drops[drop.id] = drop
+    if type(metadata) == 'table' and next(metadata) ~= nil then dropMeta[drop.id] = copyTable(metadata) end
+    dropBy[drop.id] = src
+    broadcastDrop(drop, false)
+    return true
 end)
 
 BSB.RegisterCallback('inventory:pickup', function(src, dropId)
@@ -2648,18 +2734,21 @@ BSB.RegisterCallback('inventory:openPlayerPack', function(src, target)
 end)
 
 -- Pick a look for the worn pack, or hide it. The look must be unlocked by the pack's tier.
-BSB.RegisterCallback('inventory:packLook', function(src, look, hidden)
+BSB.RegisterCallback('inventory:packLook', function(src, look, hidden, expectedBagId)
     local inv = playerInventory(src)
     if not inv then return { ok = false } end
     local slot = packSlot()
     local e = slot and inv.slots[slot]
     local def = e and Items.Get(e.item)
     if not (def and def.data and def.data.bag) then return { ok = false, error = Lp(src, 'inv.e_no_pack') } end
+    if expectedBagId ~= nil and expectedBagId ~= (e.metadata and e.metadata.bagId) then
+        return { ok = false, error = Lp(src, 'inv.e_no_pack') }
+    end
     e.metadata = e.metadata or {}
     look = tonumber(look)
     if look then
         local L = Clothing.PackLooks and Clothing.PackLooks[look]
-        if not L or (L.tier or 1) > (tonumber(def.data.tier) or 1) then
+        if not L or not packLookAllowed(def, look) then
             return { ok = false, error = Lp(src, 'inv.e_look_locked') }
         end
         e.metadata.look = look

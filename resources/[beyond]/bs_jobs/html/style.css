@@ -34,3 +34,13 @@ button.b:disabled { opacity: 0.35; cursor: default; }
 .fishing-game__track i { position:absolute; top:0; height:100%; background:#c58a36; }
 .fishing-game__track b { position:absolute; top:-2px; bottom:-2px; width:5px; background:#fff3dc; box-shadow:0 0 8px #000; }
 .fishing-game footer { margin-top:12px; color:#b9b39d; font:11px Consolas,monospace; }
+.fishing-game [hidden] { display:none !important; }
+.fishing-game header small { color:#b9b39d; font-size:11px; }
+.fishing-game__reel { display:grid; gap:7px; margin-top:15px; }
+.fishing-game__reel label { display:flex; justify-content:space-between; color:#b9b39d; font:11px Consolas,monospace; letter-spacing:.1em; }
+.fishing-game__reel label b { color:#eee4cf; }
+.fishing-game__meter { height:12px; background:#252b25; border:1px solid #565f4a; overflow:hidden; }
+.fishing-game__meter i { display:block; width:0; height:100%; background:linear-gradient(90deg,#5e8a69,#b0c18a); transition:width .06s linear; }
+.fishing-game__meter--tension i { background:linear-gradient(90deg,#ca9f50,#d66c4f); }
+.fishing-game--danger { border-color:#d66c4f; box-shadow:0 0 22px rgba(214,108,79,.3); }
+.fishing-game--danger #fishHint,.fishing-game--danger #fishTensionValue { color:#f09170; }

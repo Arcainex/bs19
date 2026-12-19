@@ -53,6 +53,7 @@ return {
     ['ev.nothing_happens'] = 'Nothing happens.',
     ['ev.admins_only'] = 'Admins only.',
     ['ev.no_convoy'] = 'No convoy running. /event start convoy',
+    ['ev.cv_sched'] = '[convoy schedule] mode={mode} | Scheduler enabled={m}, Convoys enabled={c}, convoy scheduled={s} | now: {now} | next: {next} | last skip: {skip} | last start: {start}',
     ['ev.started'] = 'Started {what} #{id}.',
     ['ev.start_failed'] = 'Failed: {why}. Kinds: airdrop, stash, convoy, horde',
     ['ev.stopped_n'] = 'Stopped {n} event(s).',

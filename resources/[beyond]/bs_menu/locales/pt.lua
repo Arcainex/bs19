@@ -326,6 +326,9 @@ return {
     ['q.fac_no_answer'] = 'O sistema de fações ainda não respondeu.',
     ['q.faction'] = 'Fação',
     ['q.faction_n'] = 'U · operações da fação',
+    ['q.companion'] = 'Companheiro',
+    ['q.k9'] = 'Cão',
+    ['q.k9_n'] = 'Ordens, assobiar, tratar feridas',
     ['q.inv'] = 'Inventário',
     ['q.inv_n'] = 'equipamento que levas',
     ['q.km_craft'] = 'Abrir fabrico',
@@ -610,4 +613,6 @@ return {
     ['eb.o.warning'] = 'Aviso',
     ['q.radio'] = 'Rádio',
     ['q.radio_n'] = 'Usar o rádio equipado',
+    ['q.clothes'] = 'Roupa',
+    ['q.clothes_n'] = 'Tirar uma peça ou voltar a pô-la',
 }

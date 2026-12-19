@@ -1,0 +1,179 @@
+/* Carter's Inventory (design by Carter) - shell: page frame, header with tabs, footer, layout switch.
+   Shared by every tab. Rules are scoped under .carter except the few at the top that hide Carter-only parts
+   in the legacy layout. */
+
+/* legacy layout: Carter-only parts stay out of sight */
+.cv, .cv-brand, .cv-loc, .cv-packart { display: none; }
+.setting.cv-off { display: none !important; }
+
+/* legacy footer link to switch over: same plate as the legacy tabs */
+.cv-legacy-link {
+    margin-left: 14px;
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--dust);
+    font: 600 8px/1 var(--mono);
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    padding: 4px 9px;
+    cursor: pointer;
+}
+.cv-legacy-link:hover { color: var(--bone); border-color: rgba(232, 72, 59, .7); }
+
+/* page */
+
+.carter, .carter #root { font-family: var(--c-font-body); color: var(--c-text); }
+.carter .scrim {
+    background:
+        radial-gradient(ellipse 34% 62% at 50% 46%, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 55%, rgba(5, 7, 9, 0.5) 100%),
+        linear-gradient(90deg, rgba(6, 8, 10, 0.78) 0%, rgba(6, 8, 10, 0.25) 34%, rgba(6, 8, 10, 0.12) 50%, rgba(6, 8, 10, 0.25) 66%, rgba(6, 8, 10, 0.78) 100%),
+        linear-gradient(180deg, rgba(6, 8, 10, 0.55) 0%, rgba(6, 8, 10, 0) 14%, rgba(6, 8, 10, 0) 78%, rgba(6, 8, 10, 0.7) 100%);
+}
+.carter .wrap {
+    width: 100%;
+    max-width: none;
+    padding: 14px 40px 12px;
+    gap: 14px;
+}
+
+/* header: logo, tabs, title, place, close */
+
+.carter .topbar {
+    gap: 6px;
+    min-height: 58px;
+    padding: 0 0 0 0;
+    border-bottom: 1px solid var(--c-line);
+    box-shadow: none;
+}
+.carter .cv-brand {
+    display: block;
+    width: 40px;
+    height: 40px;
+    margin-right: 30px;
+    object-fit: contain;
+}
+
+.carter .tabs { gap: 2px; align-self: stretch; }
+.carter .tab {
+    position: relative;
+    display: inline-flex; align-items: center; gap: 9px;
+    height: 100%;
+    padding: 0 18px;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    color: var(--c-dim);
+    font: 700 19px/1 var(--c-font-head);
+    letter-spacing: 0.08em;
+}
+.carter .tab:hover { color: var(--c-text); }
+.carter .tab.is-active { background: transparent; color: var(--c-text); }
+.carter .tabs .tab.is-active::after {
+    content: '';
+    position: absolute; left: 0; right: 0; bottom: -1px;
+    height: 3px;
+    background: var(--c-red);
+}
+
+/* tab icons (Carter's glyphs), drawn as masks so the translated label stays plain text */
+.carter .tabs .tab::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 18px; height: 18px;
+    background: currentColor;
+    -webkit-mask: var(--cv-ico) center / contain no-repeat;
+    mask: var(--cv-ico) center / contain no-repeat;
+}
+.carter .tabs .tab.is-active::before { background: var(--c-red); }
+.carter .tab[data-tab="carry"]    { --cv-ico: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2z'/></svg>"); }
+.carter .tab[data-tab="skills"]   { --cv-ico: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M9 2h6v5H9zM2 17h6v5H2zM16 17h6v5h-6zM12 7v5M5 17v-5h14v5'/></svg>"); }
+.carter .tab[data-tab="craft"]    { --cv-ico: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='m3 21-1-3L13 7l4 4L6 22zM9 4l4-2 9 9-3 3-8-8z'/></svg>"); }
+.carter .tab[data-tab="medical"]  { --cv-ico: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z'/></svg>"); }
+.carter .tab[data-tab="missions"] { --cv-ico: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M8 5H5v16h14V5h-3M9 3h6v4H9zM9 12h6M9 16h4'/></svg>"); }
+.carter .tab[data-tab="settings"] { --cv-ico: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 7h5m4 0h7M4 17h9m4 0h3M9 4h4v6H9zM13 14h4v6h-4z'/></svg>"); }
+.carter #btnTrade                 { --cv-ico: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M3 7h18l-4-4M21 17H3l4 4'/></svg>"); }
+
+.carter .topbar__title {
+    margin-left: auto; margin-right: 0;
+    padding-right: 22px;
+    border-right: 1px solid var(--c-line);
+    font: 700 16px/1 var(--c-font-head);
+    letter-spacing: 0.32em;
+    color: var(--c-text);
+}
+.carter .cv-loc {
+    display: inline-flex; align-items: center; gap: 9px;
+    margin: 0 18px 0 10px;
+    font: 600 13px/1 var(--c-font-head);
+    letter-spacing: 0.24em;
+    color: var(--c-dim);
+    white-space: nowrap;
+}
+.carter .cv-loc.hidden { display: none; }
+.carter .cv-loc i {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--c-green);
+    box-shadow: 0 0 8px rgba(95, 211, 154, 0.7);
+}
+.carter .tab--close {
+    height: 36px;
+    padding: 0 16px;
+    border: 1px solid var(--c-line);
+    border-radius: var(--c-radius);
+    background: rgba(16, 20, 24, 0.7);
+    color: var(--c-text);
+    font-size: 15px;
+}
+.carter .tab--close::before { display: none; }
+.carter .tab--close:hover { border-color: var(--c-red); color: var(--c-red); }
+
+/* footer: hints, credit, layout switch */
+
+.carter .cv-foot {
+    grid-area: foot;
+    display: flex; align-items: center; gap: 18px;
+    min-height: 22px;
+    font: 600 13px/1 var(--c-font-head);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--c-dim);
+}
+.carter .cv-foot__hint { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.carter .cv-foot__hint .foot__hint { font: inherit; letter-spacing: inherit; color: inherit; opacity: 1; }
+.carter .cv-credit { flex: 0 0 auto; opacity: 0.7; }
+.carter .cv-switch { display: flex; gap: 18px; flex: 0 0 auto; }
+.carter .cv-switch__btn {
+    padding: 0; background: none; border: 0;
+    color: var(--c-text);
+    font: inherit; letter-spacing: inherit; text-transform: uppercase;
+    cursor: pointer;
+}
+.carter .cv-switch__btn:hover { color: #fff; }
+.carter .cv-switch__btn.is-active { color: var(--c-red); }
+
+/* shared pieces drawn outside a pane: tooltip, right-click menu, split and give prompts */
+
+.carter .tip {
+    background: rgba(12, 15, 18, 0.97);
+    border: 1px solid var(--c-line);
+    border-top: 2px solid var(--c-red);
+    border-radius: var(--c-radius);
+    font-family: var(--c-font-body);
+}
+.carter .tip__name { font: 700 16px/1.1 var(--c-font-head); letter-spacing: 0.04em; text-transform: uppercase; }
+.carter .tip__cat { font: 700 11px/1 var(--c-font-head); color: var(--c-red); }
+.carter .tip__row { font: 600 12px/1.3 var(--c-font-head); letter-spacing: 0.06em; }
+.carter .tip__desc { font: 400 12px/1.45 var(--c-font-body); }
+.carter .tip__keys { font: 600 10px/1 var(--c-font-head); }
+.carter .ctx, .carter .modal__box {
+    background: rgba(14, 18, 21, 0.97);
+    border: 1px solid var(--c-line);
+    border-radius: var(--c-radius);
+    font-family: var(--c-font-head);
+}
+.carter .ctx button, .carter .modal__box button { font-family: var(--c-font-head); }
+
+/* scrollbars inside Carter panels */
+.carter .cv ::-webkit-scrollbar { width: 5px; height: 5px; }
+.carter .cv ::-webkit-scrollbar-thumb { background: rgba(232, 72, 59, 0.45); }
+.carter .cv ::-webkit-scrollbar-track { background: transparent; }

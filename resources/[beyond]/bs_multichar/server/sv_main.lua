@@ -262,6 +262,43 @@ BSB.RegisterCallback('multichar:appearanceSave', function(src, appearance)
     return { ok = true, kind = kind, appearance = clean }
 end)
 
+-- Survivor pose: one id per character, kept in the character's metadata (metadata.pose, no migration). Free for
+-- everyone: the only checks are that the character belongs to this account and the id is on the pose list.
+local poseWrites = {}
+BSB.RegisterCallback('multichar:setPose', function(src, charId, poseId)
+    charId = tonumber(charId)
+    if not charId or not MulticharPoses.Valid(poseId) then return { ok = false, error = Lp(src, 'mc.bad_pose') } end
+    local now = GetGameTimer()
+    if (poseWrites[src] or 0) > now then return { ok = false, error = Lp(src, 'mc.bad_pose') } end
+    poseWrites[src] = now + 400
+
+    local owned = false
+    local okl, list = pcall(function() return exports.bs_core:ListCharacters(src) end)
+    for _, c in ipairs(okl and type(list) == 'table' and list or {}) do
+        if tonumber(c.id) == charId then owned = true end
+    end
+    if not owned then return { ok = false, error = Lp(src, 'mc.bad_pose') } end
+
+    local okr, row = pcall(function()
+        return exports.oxmysql:single_async('SELECT `metadata` FROM `bs_characters` WHERE `id` = ? AND `deleted_at` IS NULL LIMIT 1', { charId })
+    end)
+    if not okr or not row then return { ok = false, error = Lp(src, 'mc.cant_save') } end
+    local meta = {}
+    if type(row.metadata) == 'string' and row.metadata ~= '' then
+        local okd, decoded = pcall(json.decode, row.metadata)
+        -- Never overwrite metadata that would not decode: the rest of the character lives in there.
+        if not okd or type(decoded) ~= 'table' then return { ok = false, error = Lp(src, 'mc.cant_save') } end
+        meta = decoded
+    end
+    meta.pose = poseId
+    local okw = pcall(function()
+        exports.oxmysql:update_async('UPDATE `bs_characters` SET `metadata` = ? WHERE `id` = ?', { json.encode(meta), charId })
+    end)
+    if not okw then return { ok = false, error = Lp(src, 'mc.cant_save') } end
+    return { ok = true, pose = poseId }
+end)
+AddEventHandler('playerDropped', function() poseWrites[source] = nil end)
+
 exports.bs_core:RegisterModule('multichar', { side = 'server', version = '0.1.0' })
 
 

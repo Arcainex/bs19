@@ -228,6 +228,7 @@ end)
 
 AddEventHandler('bs:ui:opened', function(what) if what ~= 'vip' and open then closePanel() end end)
 AddEventHandler('bs:ui:requestClose', function(who) if who ~= 'vip' and open then closePanel() end end)
+RegisterNetEvent('bs:medical:died', function() closePanel() end)
 AddEventHandler('bs:hook:player:unloaded', function()
     closePanel()
     current = { tier = nil, level = 0, prefs = {}, unlocks = {}, appearance = {} }

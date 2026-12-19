@@ -1,0 +1,188 @@
+/* Carter's Inventory: SKILLS tab (js/skills.js builds the DOM). Restyle only, every rule under .carter.
+   The legacy tab is a printed field manual; here the same chart sits on a dark panel: the manual's ink and paper
+   variables are pointed at the Carter tokens, the paper textures are switched off and the print-only details
+   (binding, torn edge, dog-ear, tape) are hidden. Layout, chart maths and the page turn are left to skills.js. */
+
+.carter .skillbook {
+    --mn-title: var(--c-font-head); --mn-head: var(--c-font-head); --mn-text: var(--c-font-body);
+    --mn-paper: var(--c-bg); --mn-paper-hi: var(--c-bg); --mn-paper-lo: var(--c-bg); --mn-stock: var(--c-panel-2);
+    --mn-ink: var(--c-text); --mn-ink2: var(--c-dim); --mn-ink3: var(--c-dim); --mn-lead: var(--c-dim);
+    --mn-spot: var(--c-red); --mn-spot-a: var(--c-red-dim); --mn-stampink: var(--c-red);
+    --mn-grain: none; --mn-fibre: none; --mn-blot: none; --mn-worn: none;
+    --amber: var(--c-red); --bone: var(--c-text); --dust: var(--c-dim); --line: var(--c-line); --mono: var(--c-font-mono);
+    background: var(--c-panel); border: 1px solid var(--c-line); border-radius: var(--c-radius); color: var(--c-text); font-family: var(--c-font-body);
+}
+.carter .skillbook .sk-num { font-family: var(--c-font-mono); }
+.carter .skillbook .mn-cap { font: 600 12px/1 var(--c-font-head); letter-spacing: .14em; color: var(--c-dim); }
+.carter .skillbook .mn-desk { column-gap: 12px; }
+
+/* left column: unspent points and the chapter list */
+.carter .skillbook .mn-side { padding-top: 0; gap: 10px; }
+.carter .skillbook .mn-voucher { margin: 0; padding: 12px 14px; transform: none; -webkit-mask: none; mask: none; color: var(--c-text);
+    background: var(--c-panel-2); border: 1px solid var(--c-line); border-radius: var(--c-radius); box-shadow: none; }
+.carter .skillbook .mn-voucher::after { display: none; }
+.carter .skillbook .mn-voucher.has-points { background: var(--c-red-dim); border-color: var(--c-red); }
+.carter .skillbook .mn-voucher span { font: 600 12px/1.15 var(--c-font-head); letter-spacing: .12em; color: var(--c-dim); }
+.carter .skillbook .mn-voucher.has-points span { color: var(--c-text); }
+.carter .skillbook .mn-voucher b { font: 700 32px/1 var(--c-font-mono); color: var(--c-text); }
+.carter .skillbook .mn-voucher.has-points b { color: var(--c-red); }
+
+.carter .skillbook .mn-tabs { gap: 4px; }
+.carter .skillbook .mn-tab, .carter .skillbook .mn-tab.is-active {
+    width: 100%; margin: 0; padding: 11px 12px 13px; clip-path: none; transform: none; color: var(--c-text);
+    background: rgba(255, 255, 255, .03); border: 1px solid var(--c-line); border-radius: var(--c-radius); }
+.carter .skillbook .mn-tab:hover { transform: none; background: rgba(255, 255, 255, .07); }
+.carter .skillbook .mn-tab.is-active { background: var(--c-red-dim); border-color: var(--c-red); box-shadow: inset 3px 0 0 var(--c-red); }
+.carter .skillbook .mn-tab__name, .carter .skillbook.mn--s .mn-tab__name { font: 700 15px/1.1 var(--c-font-head); letter-spacing: .06em; overflow-wrap: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carter .skillbook .mn-tab__name.is-long { font-size: 14px; letter-spacing: .02em; }
+.carter .skillbook.mn--s .mn-tab__name { font-size: 13px; letter-spacing: .03em; }
+/* the condensed face fits long names on one row except in the 720p class, where skills.css's two-row tab stays */
+.carter .skillbook:not(.mn--s) .mn-tab--long { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.carter .skillbook:not(.mn--s) .mn-tab--long .mn-tab__name, .carter .skillbook:not(.mn--s) .mn-tab--long .mn-tab__lv { grid-column: auto; grid-row: auto; }
+.carter .skillbook .mn-tab__lv { font: 700 13px/1 var(--c-font-mono); color: var(--c-dim); }
+.carter .skillbook .mn-tab.is-active .mn-tab__lv { color: var(--c-text); }
+.carter .skillbook .mn-tab__ready { color: #fff; background: var(--c-red); box-shadow: none; border-radius: var(--c-radius); padding: 2px 5px; }
+.carter .skillbook .mn-tab__bar { left: 12px; right: 12px; bottom: 5px; background: rgba(255, 255, 255, .08); }
+.carter .skillbook .mn-tab__bar > i { background: var(--c-dim); }
+.carter .skillbook .mn-tab.is-active .mn-tab__bar > i { background: var(--c-red); box-shadow: none; }
+.carter .skillbook .mn-tab__ico { color: var(--c-dim); }
+.carter .skillbook .mn-tab.is-active .mn-tab__ico { color: var(--c-text); }
+.carter .skillbook .mn-tab:focus-visible { outline: 2px solid var(--c-red); outline-offset: 1px; }
+
+/* the sheet: a dark panel instead of paper. No 3D page context: the flat panel turns by a squash, not a lift. */
+.carter .skillbook .mn-stage { perspective: none; }
+.carter .skillbook .mn-sheet { backface-visibility: visible; }
+.carter .skillbook .mn-under, .carter .skillbook .mn-dogear, .carter .skillbook .mn-binding { display: none; }
+.carter .skillbook .mn-paper { clip-path: none !important; /* skills.js sets a torn edge inline */
+    background: linear-gradient(180deg, rgba(255, 255, 255, .035), transparent 30%), var(--c-panel-2);
+    border: 1px solid var(--c-line); border-radius: var(--c-radius); box-shadow: none; color: var(--c-text); }
+.carter .skillbook .mn-head { padding: 12px 24px 0; }
+.carter .skillbook .mn-run { padding-bottom: 10px; border-bottom: 1px solid var(--c-line); font: 600 12px/1 var(--c-font-head); letter-spacing: .14em; color: var(--c-dim); }
+.carter .skillbook .mn-run__count b { color: var(--c-text); font-family: var(--c-font-mono); }
+.carter .skillbook .mn-folio { color: var(--c-dim); opacity: .6; right: 16px; }
+.carter .skillbook .mn-title { gap: 18px; padding: 14px 0 12px; }
+.carter .skillbook .mn-plate { width: 60px; height: 60px; color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--c-radius); box-shadow: none;
+    background: linear-gradient(140deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 70%), rgba(0, 0, 0, .3); }
+.carter .skillbook .mn-plate .mn-ico { --ico-f: var(--c-red); --ico-k: var(--c-bg); }
+.carter .skillbook .mn-title h1, .carter .skillbook.mn--s .mn-title h1, .carter .skillbook.mn--m .mn-title h1 {
+    font: 700 42px/.95 var(--c-font-head); letter-spacing: .03em; color: var(--c-text); -webkit-mask-image: none; mask-image: none; }
+.carter .skillbook.mn--s .mn-title h1 { font-size: 32px; }
+.carter .skillbook .mn-title h1::before { content: ''; display: inline-block; width: 4px; height: .95em; margin-right: 12px; vertical-align: -.08em; background: var(--c-red); transform: skewX(-16deg); }
+.carter .skillbook .mn-title p { font: 400 14px/1.4 var(--c-font-body); color: var(--c-dim); }
+.carter .skillbook.mn--s .mn-title p { font-size: 13px; }
+.carter .skillbook .mn-level { border-left: 1px solid var(--c-line); }
+.carter .skillbook .mn-level__num b { font: 700 42px/.9 var(--c-font-mono); color: var(--c-text); }
+.carter .skillbook.mn--s .mn-level__num b { font-size: 32px; }
+.carter .skillbook .mn-level__num i { color: var(--c-dim); }
+.carter .skillbook .mn-level__xp { color: var(--c-dim); }
+
+/* buttons */
+.carter .skillbook .mn-btn { padding: 10px 14px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(255, 255, 255, .04); box-shadow: none;
+    color: var(--c-text); font: 700 13px/1 var(--c-font-head); letter-spacing: .12em; }
+.carter .skillbook .mn-btn:hover:not(:disabled) { background: rgba(255, 255, 255, .09); border-color: var(--c-text); transform: none; box-shadow: none; }
+.carter .skillbook .mn-btn--main, .carter .skillbook .mn-btn--sign { background: var(--c-red); border-color: var(--c-red); color: #fff; box-shadow: none; }
+.carter .skillbook .mn-btn--main:hover:not(:disabled), .carter .skillbook .mn-btn--sign:hover:not(:disabled) { background: var(--c-red); border-color: var(--c-red); filter: brightness(1.12); transform: none; box-shadow: none; }
+.carter .skillbook .mn-btn--main:active:not(:disabled), .carter .skillbook .mn-btn--sign:active:not(:disabled) { transform: none; box-shadow: none; filter: brightness(.95); }
+.carter .skillbook .mn-btn--sign { font-size: 15px; padding: 13px 22px; }
+.carter .skillbook .mn-btn:disabled { color: var(--c-dim); background: transparent; border: 1px dashed var(--c-line); box-shadow: none; filter: none; }
+.carter .skillbook .mn-quiet { font: 600 12px/1 var(--c-font-head); letter-spacing: .14em; color: var(--c-dim); }
+.carter .skillbook .mn-quiet:hover:not(:disabled) { color: var(--c-text); }
+.carter .skillbook .mn-quiet--line { border: 1px solid var(--c-line); border-radius: var(--c-radius); padding: 7px 10px; }
+.carter .skillbook .mn-paper button:focus-visible, .carter .skillbook .mn-slip button:focus-visible { outline: 2px solid var(--c-red); outline-offset: 2px; box-shadow: none; }
+
+/* pictograms: clean strokes, red second ink */
+.carter .skillbook .mn-ico g { filter: none; }
+
+/* chart (margins and widths stay as legacy: skills.js measures them) */
+.carter .skillbook .mn-chart { scrollbar-color: var(--c-red) transparent; }
+.carter .skillbook .mn-chart::-webkit-scrollbar-thumb { background: var(--c-red); }
+.carter .skillbook .mn-mark { color: var(--c-text); opacity: .04; }
+.carter .skillbook .mn-more::after { border-color: var(--c-red); }
+.carter .skillbook .mn-ruler__line { background: var(--c-line); height: 1px; }
+.carter .skillbook .mn-tick { background: var(--c-dim); opacity: .6; }
+.carter .skillbook .mn-tick span { color: var(--c-dim); font-family: var(--c-font-mono); }
+.carter .skillbook .mn-tick.is-you { opacity: 1; background: var(--c-red); }
+.carter .skillbook .mn-tick.is-you span { color: var(--c-red); }
+.carter .skillbook .mn-hatch { bottom: 6px; height: 3px; background: var(--c-red); -webkit-mask-image: none; mask-image: none; }
+.carter .skillbook .mn-hatch--part { opacity: 1; background: var(--c-red-dim); }
+.carter .skillbook .mn-loop path { stroke: var(--c-red); }
+.carter .skillbook .mn-band { border-top: 1px solid var(--c-line); }
+.carter .skillbook .mn-band.is-alt { background: rgba(255, 255, 255, .02); }
+.carter .skillbook .mn-band__name { font: 600 11px/1 var(--c-font-head); letter-spacing: .14em; color: var(--c-dim); }
+.carter .skillbook .mn-youline { border-left: 1px dashed var(--c-red); opacity: .55; -webkit-mask-image: none; mask-image: none; }
+.carter .skillbook .mn-drop { border-left: 1px dotted var(--c-dim); }
+.carter .skillbook .mn-wire { stroke: var(--c-dim); stroke-opacity: .55; stroke-width: 1.2; }
+.carter .skillbook .mn-wire.is-live { stroke: var(--c-red); stroke-opacity: 1; stroke-width: 1.6; }
+.carter .skillbook .mn-head-live { fill: var(--c-red); }
+.carter .skillbook .mn-head-dim { fill: var(--c-dim); }
+
+/* perk badges */
+.carter .skillbook .mn-badge { color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--c-radius); box-shadow: none;
+    background: linear-gradient(140deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03) 70%), var(--c-bg); --ico-f: var(--c-dim); --ico-k: var(--c-bg); }
+.carter .skillbook .mn-node__name { font: 700 var(--mn-font)/1.15 var(--c-font-head); letter-spacing: .05em; color: var(--c-text);
+    padding: 2px 5px; margin: 0 -5px; background: var(--c-bg); border-radius: var(--c-radius); }
+.carter .skillbook .mn-cost { font: 700 10px/1 var(--c-font-mono); color: var(--c-text); background: var(--c-bg); border: 1px solid var(--c-line); border-radius: var(--c-radius); }
+.carter .skillbook .mn-whistle { color: var(--c-bg); background: var(--c-dim); border-radius: var(--c-radius); font-family: var(--c-font-head); }
+.carter .skillbook .mn-node--owned .mn-badge, .carter .skillbook .mn-node--inactive .mn-badge {
+    color: #fff; border-color: var(--c-red); box-shadow: none; background: linear-gradient(140deg, var(--c-red-dim), rgba(0, 0, 0, .2)), var(--c-bg); --ico-f: var(--c-red); --ico-k: var(--c-bg); }
+.carter .skillbook .mn-node--inactive .mn-badge { border-style: dashed;
+    background: repeating-linear-gradient(45deg, var(--c-red-dim) 0 3px, transparent 3px 7px), var(--c-bg); }
+.carter .skillbook .mn-seal { right: -6px; bottom: -6px; width: 14px; height: 14px; border: 2px solid var(--c-bg); opacity: 1; transform: none;
+    background: var(--c-green); -webkit-mask-image: none; mask-image: none; }
+.carter .skillbook .mn-node--open .mn-badge { border-color: var(--c-red); --ico-f: var(--c-red); }
+.carter .skillbook .mn-node--open .mn-node__name { background: var(--c-red); color: #fff; }
+.carter .skillbook .mn-node--open .mn-cost { background: var(--c-red); border-color: var(--c-red); color: #fff; }
+.carter .skillbook .mn-node--short .mn-cost { background: repeating-linear-gradient(-45deg, var(--c-bg) 0 2px, rgba(255, 255, 255, .14) 2px 3px); }
+.carter .skillbook .mn-node--trainer .mn-badge { border-style: dotted; border-width: 2px; }
+.carter .skillbook .mn-node--locked .mn-badge { border: 1px dashed var(--c-line); background: rgba(0, 0, 0, .25); color: var(--c-dim); }
+.carter .skillbook .mn-node--locked .mn-node__name { color: var(--c-dim); }
+.carter .skillbook .mn-node--locked .mn-cost, .carter .skillbook .mn-node--locked .mn-whistle { border-color: var(--c-line); color: var(--c-dim); background: var(--c-bg); }
+.carter .skillbook .mn-badge::before { --c: var(--c-red); }
+.carter .skillbook .mn-node:focus-visible .mn-badge::before { --c: var(--c-red); }
+
+/* drill card along the foot of the sheet */
+.carter .skillbook .mn-card { margin-top: 6px; padding: 14px 0 18px; border-top: 1px solid var(--c-line); }
+.carter .skillbook .mn-card::before { display: none; }
+.carter .skillbook .mn-card__plate { color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--c-radius); box-shadow: none;
+    background: linear-gradient(140deg, rgba(255, 255, 255, .12), rgba(255, 255, 255, .03) 70%), var(--c-bg); --ico-f: var(--c-red); --ico-k: var(--c-bg); }
+.carter .skillbook .mn-card__plate--owned, .carter .skillbook .mn-card__plate--inactive { border-color: var(--c-red); background: linear-gradient(140deg, var(--c-red-dim), rgba(0, 0, 0, .2)), var(--c-bg); }
+.carter .skillbook .mn-card__plate--locked { border-style: dashed; color: var(--c-dim); background: rgba(0, 0, 0, .25); }
+.carter .skillbook .mn-card__ref { font-family: var(--c-font-mono); color: var(--c-red); letter-spacing: .06em; }
+.carter .skillbook .mn-card h2 { font: 700 24px/1.05 var(--c-font-head); letter-spacing: .03em; color: var(--c-text); }
+.carter .skillbook.mn--s .mn-card h2 { font-size: 19px; }
+.carter .skillbook .mn-card p { font: 400 14px/1.4 var(--c-font-body); color: var(--c-dim); }
+.carter .skillbook.mn--s .mn-card p { font-size: 13px; }
+.carter .skillbook .mn-req li { font: 600 13px/1.2 var(--c-font-head); letter-spacing: .1em; color: var(--c-text); }
+.carter .skillbook.mn--s .mn-req li { font-size: 12px; }
+.carter .skillbook .mn-req li em { color: var(--c-red); font-family: var(--c-font-mono); font-size: 11px; }
+.carter .skillbook .mn-req li.is-met { color: var(--c-dim); }
+.carter .skillbook .mn-box { border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(0, 0, 0, .3); }
+.carter .skillbook .mn-req li.is-met .mn-box { border-color: var(--c-green); }
+.carter .skillbook .mn-box path { stroke: var(--c-green); }
+.carter .skillbook .mn-pencil { font: 600 12px/1.1 var(--c-font-head); letter-spacing: .1em; color: var(--c-dim); transform: none; }
+.carter .skillbook .mn-verdict { font: 700 13px/1 var(--c-font-head); letter-spacing: .14em; color: var(--c-dim); border: 1px dashed var(--c-line); border-radius: var(--c-radius); }
+.carter .skillbook .mn-verdict--trainer { border-style: dotted; color: var(--c-text); }
+
+/* QUALIFIED / MAXED stamp becomes a flat chip */
+.carter .skillbook .mn-stamp { font: 700 18px/1 var(--c-font-head); letter-spacing: .14em; color: var(--c-green); padding: 9px 14px; border: 1px solid var(--c-green);
+    border-radius: var(--c-radius); box-shadow: none; background: rgba(0, 0, 0, .25); transform: none; mix-blend-mode: normal; opacity: 1; -webkit-mask-image: none; mask-image: none; }
+.carter .skillbook .mn-stamp.is-new { animation: carterSkStamp .25s ease-out both; }
+@keyframes carterSkStamp { from { transform: scale(1.25); opacity: 0; } }
+.carter .skillbook .mn-stamp--max { font-size: 15px; padding: 8px 10px; }
+
+/* chapters with no perks */
+.carter .skillbook .mn-notes p { font: 400 15px/32px var(--c-font-body); color: var(--c-dim); background: repeating-linear-gradient(transparent 0 31px, var(--c-line) 31px 32px); }
+
+/* reset confirmation */
+.carter .skillbook .sk-confirm { background: rgba(0, 0, 0, .6); }
+.carter .skillbook .mn-slip { transform: none; color: var(--c-text); background: linear-gradient(var(--c-panel-2), var(--c-panel-2)), var(--c-bg);
+    border: 1px solid var(--c-line); border-top: 2px solid var(--c-red); border-radius: var(--c-radius); box-shadow: 0 20px 40px rgba(0, 0, 0, .6); }
+.carter .skillbook .mn-tape { display: none; }
+.carter .skillbook .mn-slip h2 { font: 700 26px/1 var(--c-font-head); letter-spacing: .04em; color: var(--c-text); }
+.carter .skillbook .mn-slip h2::before { content: ''; display: inline-block; width: 4px; height: .95em; margin-right: 10px; vertical-align: -.08em; background: var(--c-red); transform: skewX(-16deg); }
+.carter .skillbook .mn-slip p { font: 400 14px/1.45 var(--c-font-body); color: var(--c-dim); }
+
+.carter .skillbook .mn-error { font-family: var(--c-font-body); border-bottom-color: var(--c-red); background: var(--c-red-dim); color: var(--c-text); }
+.carter .skillbook .mn-loading { color: var(--c-dim); font-family: var(--c-font-head); }
+
+@media (prefers-reduced-motion: reduce) { .carter .skillbook .mn-stamp.is-new { animation: none; } }

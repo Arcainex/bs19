@@ -106,17 +106,15 @@ Clothing.PackTiers = { 'small', 'medium', 'large', 'military' }
 
 -- Looks for the GTA bag component (5). `tier` is the lowest pack tier that may use it. Drawable numbers are data: fix them here.
 Clothing.PackLooks = {
-    { id = 'satchel',  tier = 1, male = { d = 44, t = 0 }, female = { d = 44, t = 0 } },
-    { id = 'hiker',    tier = 1, male = { d = 45, t = 0 }, female = { d = 45, t = 0 } },
+    { id = 'satchel',  tier = 1, family = 'civilian', male = { d = 44, t = 0 }, female = { d = 44, t = 0 } },
+    { id = 'hiker',    tier = 1, family = 'hiking', male = { d = 45, t = 0 }, female = { d = 45, t = 0 } },
     { id = 'duffel',   tier = 2, male = { d = 41, t = 0 }, female = { d = 41, t = 0 } },
-    { id = 'rucksack', tier = 2, male = { d = 40, t = 0 }, female = { d = 40, t = 0 } },
+    { id = 'rucksack', tier = 2, family = 'survival', male = { d = 40, t = 0 }, female = { d = 40, t = 0 } },
     { id = 'trekker',  tier = 3, male = { d = 82, t = 0 }, female = { d = 82, t = 0 } },
-    { id = 'assault',  tier = 4, male = { d = 85, t = 0 }, female = { d = 85, t = 0 } },
+    { id = 'assault',  tier = 4, family = 'military', male = { d = 41, t = 0 }, female = { d = 41, t = 0 } },
 }
 -- Default look per tier (index into PackLooks).
 Clothing.PackDefaultLook = { 1, 3, 5, 6 }
-
-
 local function pack(label, tier, w, h, weight, value, grid, carry, rarity)
     local look = Clothing.PackLooks[Clothing.PackDefaultLook[tier]]
     local def = kit(garment(label, 'backpack', w, h, weight, value,
@@ -136,6 +134,11 @@ Clothing.Items.pack_small    = pack('Small backpack',    1, 2, 2, 0.8, 120,  { w
 Clothing.Items.pack_medium   = pack('Medium backpack',   2, 2, 3, 1.4, 260,  { width = 7, height = 6, maxWeight = 20.0 }, 12.0, 'common')
 Clothing.Items.pack_large    = pack('Large backpack',    3, 3, 3, 2.0, 520,  { width = 8, height = 7, maxWeight = 32.0 }, 13.0, 'good')
 Clothing.Items.pack_military = pack('Military backpack', 4, 3, 3, 2.6, 900,  { width = 9, height = 8, maxWeight = 45.0 }, 12.5, 'military')
+-- Keep the original item IDs compatible with saved characters.
+for id, family in pairs({ hiking_pack = 'hiking', pack_small = 'civilian', pack_medium = 'hiking',
+    pack_large = 'survival', pack_military = 'military' }) do
+    Clothing.Items[id].data.packFamily = family
+end
 -- Separate pack items retain their own bag IDs and inventory contents.
 Clothing.Items.pack_civilian = pack('Civilian backpack', 1, 2, 2, 0.9, 145, { width = 6, height = 5, maxWeight = 10.0 }, 6.0, 'common')
 Clothing.Items.pack_hiking = pack('Hiking backpack', 2, 2, 3, 1.5, 310, { width = 7, height = 6, maxWeight = 20.0 }, 12.0, 'common')
@@ -148,7 +151,7 @@ for id, family in pairs({ pack_civilian = 'civilian', pack_hiking = 'hiking', pa
     item.data.defaultLook = look
     item.data.wear = { male = Clothing.PackLooks[look].male, female = Clothing.PackLooks[look].female }
 end
-Clothing.Items.vest_tactical = vest('Tactical vest',     2, 2, 2.2, 380,  { width = 3, height = 2, maxWeight = 6.0 },  { carry = 3.0, armour = 6 },  'good')
+Clothing.Items.vest_tactical = vest('Tactical vest',     2, 2, 2.2, 380,  { width = 3, height = 3, maxWeight = 10.0 },  { carry = 3.0, armour = 6 },  'good')
 Clothing.Items.vest_plate    = vest('Plate carrier',     2, 2, 5.5, 1100, { width = 4, height = 2, maxWeight = 10.0 }, { carry = 3.0, armour = 15 }, 'military')
 
 -- Retired from all inventories by core migration 021. Names kept as one reference list.

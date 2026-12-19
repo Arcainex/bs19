@@ -610,4 +610,6 @@ return {
     ['eb.o.warning'] = 'Avviso',
     ['q.radio'] = 'Radio',
     ['q.radio_n'] = 'Usa la radio equipaggiata',
+    ['q.clothes'] = 'Abbigliamento',
+    ['q.clothes_n'] = 'Togliere un capo o rimetterlo',
 }

@@ -41,7 +41,7 @@ Building.Settings = {
     waterPerBottle      = 25,
     spikeDamage         = 8,
     safeZonePadding     = 60.0,   -- (F1) metres around safezones and outposts
-    lootPadding         = 3.0,    -- client: keep clear of lootable props
+    lootPadding         = 2.0,    -- (F1) metres a piece keeps from a lootable prop (bin, locker); was 3.0
     hammerItem          = 'hammer',
     grinderItem         = 'angle_grinder',
     sledgeItem          = 'sledgehammer',
@@ -61,8 +61,26 @@ Building.Settings = {
     costOverrides       = {}, -- piece -> tier (or base) -> item quantities; managed in F1
     instantBuild        = true,   -- (F1) placing pays the cost and the piece is done after a short hammer swing. Off = frame, deposit, hammer.
     placeHammerMs       = 1500,   -- hammer swing after an instant place
+    demolishMs          = 3000,   -- hammer swing before a piece of your own comes down
     needSupport         = true,   -- (F1) walls, floors, roofs, stairs and doors need a piece to stand on (foundation, floor or wall)
     upgradeMs           = 5000,   -- (F1) hammer time for a tier upgrade
+
+    -- Placement feel (client only; the server still checks every spot on place)
+    placeSmoothing      = 22.0,   -- how fast the preview glides to its spot, per second. 0 = jumps straight there
+    placeTurnSmoothing  = 18.0,   -- same for turning
+    placeSnapAcquire    = 2.6,    -- metres from the crosshair a free snap point is taken
+    placeSnapRelease    = 3.2,    -- metres before a held snap point lets go
+    placeSnapSwitch     = 0.45,   -- another snap point must be this much closer before the preview moves to it
+    placeSnapMarkers    = 6,      -- snap points shown around the preview (0 = none)
+    placeSnapMarkerRange = 4.0,   -- metres from the crosshair a snap point is shown
+    placeRotateStep     = 15,     -- degrees per wheel notch for free placed pieces
+    placeRotateFine     = 1,      -- degrees per notch while the fine key is held
+    placeCheckMs        = 250,    -- how often the spot is checked with the server while you aim
+    placeReasonInWorld  = true,   -- short reason floats over a blocked preview
+    -- Placement tolerance. The client tests a box against the map; the server checks one piece per spot.
+    placeClipMargin     = 0.12,   -- (F1) metres the map overlap box is pulled in on every side (at least 20% of the piece)
+    placeClipLift       = 0.35,   -- (F1) metres off the bottom of a piece the map test ignores (kerbs, uneven ground)
+    placeSameSpot       = 0.35,   -- (F1) two pieces of one kind closer than this are "already built here" (client and server)
 
     -- Power
     powerRadius         = 20.0,   -- (F1) lights and small devices within this of a running generator get power
@@ -82,7 +100,9 @@ Building.Settings = {
     generatorSound      = true,   -- (F1) running generators hum (3D, fades with distance)
     generatorSoundRange = 45.0,   -- metres
 
-    -- Faction flag removal
+    -- Faction flag removal. The leader picks how the base goes; decay is the least destructive and the default.
+    flagRemoveDecay     = true,   -- (F1) offer "let it decay": the pieces stay up and fall apart slowly
+    flagRemoveNow       = false,  -- (F1) also offer "take it down now": every piece goes at once
     flagRemoveRefundPct = 50,     -- (F1) share of the materials returned to the faction salvage crate when a flag goes
     abandonDecayHours   = 24,     -- (F1) "let it decay": pieces fall apart over this many hours
 
@@ -93,6 +113,21 @@ Building.Settings = {
 -- Circles: x, y, radius
 Building.Zones = {
     -- { kind = 'block', label = 'Airport', x = -1336.0, y = -3044.0, radius = 400.0 },
+}
+
+-- Claimable buildings: a door lock kit claims one enterable map building for a player, a squad or a faction.
+-- Off = nothing here runs and base building behaves as before.
+Building.Homes = {
+    enabled      = false,  -- (F1)
+    radius       = 15.0,   -- (F1) metres around the lock that belong to the home
+    pieceCap     = 60,     -- (F1) pieces per home (the lock itself not counted)
+    maxPersonal  = 1,      -- (F1) personal homes per character
+    maxPerSquad  = 1,      -- (F1) homes per squad. Faction homes count against maxOutposts.
+    doorRange    = 2.5,    -- (F1) outside an interior the kit must be this close to a door
+    lockDefault  = true,   -- (F1) doors start locked for outsiders
+    upkeepDays   = 7,      -- (F1) upkeep is taken every this many days, 0 = no upkeep
+    upkeepCost   = { { item = 'nails', amount = 10 }, { item = 'wood_plank', amount = 10 } }, -- from storage boxes inside the home
+    lockItem     = 'home_lock_kit',
 }
 
 -- Damage by GTA explosion type (server explosionEvent). Unlisted types do nothing.
@@ -265,6 +300,13 @@ Building.Pieces = {
     -- Safezone: player factions only, one each. No PvP, no walkers, never raidable, hidden from outsiders.
     flag_safezone = { cat='claim', size={0.5,0.5,4}, support='ground', flag='safezone', models={'prop_flag_us'},
                      cost={ {item='safezone_flag',amount=1} } },
+    -- Door lock kit: claims the map building it is placed in (Building.Homes). One piece per owner type.
+    home_lock         = { cat='claim', size={0.2,0.2,0.3}, health=600, support='any', home='personal', noCap=true,
+                          models={'prop_cs_padlock'}, cost={ {item='home_lock_kit',amount=1} } },
+    home_lock_squad   = { cat='claim', size={0.2,0.2,0.3}, health=600, support='any', home='squad', noCap=true,
+                          models={'prop_cs_padlock'}, cost={ {item='home_lock_kit',amount=1} } },
+    home_lock_faction = { cat='claim', size={0.2,0.2,0.3}, health=600, support='any', home='faction', noCap=true,
+                          models={'prop_cs_padlock'}, cost={ {item='home_lock_kit',amount=1} } },
 }
 
 -- Converted from the old per-character builder (migration 031).

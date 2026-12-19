@@ -138,6 +138,7 @@ function Radial.Open(spec)
         },
         hold = holdFor(spec),
         anchor = anchorFor(spec),
+        survivorStyle = spec.survivorStyle ~= false,
     })
 
     setFocus(true)
@@ -261,6 +262,7 @@ exports('Begin', function(spec)
         },
         hold = holdFor(spec),
         anchor = anchorFor(spec),
+        survivorStyle = spec.survivorStyle ~= false,
     })
 
     setFocus(true)
@@ -315,6 +317,8 @@ end)
 exports('Open', function(spec) return Radial.Open(spec) end)
 exports('Close', function() close(nil) end)
 exports('IsOpen', function() return State.open end)
+-- The glyph table, so a panel that sits next to a wheel (Survivor Link roster) draws the same icons.
+exports('Icons', function() return Radial.Icons end)
 
 -- Nothing is left on screen: whatever happens to the caller (error, resource restart), the wheel must not stay up holding NUI focus.
 

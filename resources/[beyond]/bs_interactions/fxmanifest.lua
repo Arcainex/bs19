@@ -23,6 +23,7 @@ shared_scripts {
 client_scripts {
     'client/cl_target.lua',
     'client/cl_registry.lua',
+    'client/cl_prompt.lua',
     'client/cl_search.lua',
     'client/cl_ground_models.lua',
     'client/cl_loot.lua',

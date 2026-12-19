@@ -78,11 +78,9 @@ Zombies.Settings = {
     -- Vehicle damage multiplier. Large enough that any real-speed hit is lethal.
     vehicleDamageScale  = 6.0,
 
-    -- Melee damage multiplier
-    -- Large enough that a bat or machete drops an ordinary walker (220 hp) in one swing; a brute (850 hp) still needs two or three
+    -- Melee damage multiplier, used only when Zombies.Melee.hitsToKill is off (the old rule: most weapons one-shot)
+    -- With hitsToKill on (the default) melee damage comes from the hits-to-kill table in Zombies.Melee instead
     meleeDamageScale    = 12.0,
-    -- Bare fists are scaled far lower, so punching a walker to death takes several hits.
-    unarmedDamageScale  = 2.0,
 
     -- Damage sv_registry.lua assumes when the reported weapon is not in Zombies.WeaponBaseDamage. Conservative.
     unknownWeaponRawDamage = 27,
@@ -794,6 +792,14 @@ Zombies.Crawl = {
     -- Only matters after an outside task clear (revive, ragdoll recovery)
     preservePhase = true,
 
+    -- Losing the last leg: the walker falls (ragdoll) for crippleFallMs, then goes straight into the crawl.
+    -- skipGetUp ends the fall on the ground before the engine's stand-up anim can start (no stand-up-then-drop).
+    -- settleMs is the earliest the fall may end, settleSpeed the body speed (m/s) under which it counts as landed.
+    crippleFallMs = 1200,
+    skipGetUp     = true,
+    settleMs      = 600,
+    settleSpeed   = 0.6,
+
     -- Dictionary stream timeout and retry delay, in ms
     -- If nutria_crawl_anims is missing the crawler stays upright and the console names the resource once
     dictTimeout = 5000,
@@ -827,6 +833,8 @@ Zombies.Attack = {
 
     -- Damage when a claw lands, before armour.
     biteDamage   = 12,
+    -- No grab while the player is mid parkour move (owner decision 27 Oct; reads bs_parkour's bsParkour state bag)
+    noGrabMidParkour = true,
 
     -- The walker swings and the player is not put into an animation
     -- The list below is the grab clips; keep punch or kick style paired clips out
@@ -871,10 +879,14 @@ Zombies.Reach = {
     whileHunting = true,
 }
 
--- Takedowns: offered in the ALT menu on a walker that is down, staggered by a fighting hit,
--- or has not noticed you standing behind it. One-hit kill through the server.
-local UC, KN, SW, LW, HT = 'melee@unarmed@streamed_core', 'melee@knife@streamed_core',
-    'melee@small_wpn@streamed_core', 'melee@large_wpn@streamed_core', 'melee@hatchet@streamed_core'
+-- Takedowns (client/cl_takedown_pair.lua plays them, cl_execute.lua offers them): a real GTA two-body clip,
+-- player and walker locked together, one-hit kill through the server. Triggered by the ALT menu on a walker
+-- that is down, staggered or unaware with you behind it, automatically on a killing melee blow
+-- (Zombies.Melee.autoTakedown), and by the aimed finisher. Tunables are in Zombies.Melee (F1 > Melee feel).
+local UC, UV, US = 'melee@unarmed@streamed_core', 'melee@unarmed@streamed_variations', 'melee@unarmed@streamed_stealth'
+local KN, SW, LW = 'melee@knife@streamed_core', 'melee@small_wpn@streamed_core', 'melee@large_wpn@streamed_core'
+local HT, MC = 'melee@hatchet@streamed_core', 'anim@melee@machete@streamed_core@'
+local RF, PS = 'melee@rifle@streamed_core', 'melee@pistol@streamed_core'
 Zombies.Execute = {
     enabled   = true,
     range     = 2.0,
@@ -883,73 +895,115 @@ Zombies.Execute = {
     -- Standing walkers only from behind and before they notice you.
     onlyUnaware = true,
     cooldown  = 1200,
-    -- How long a fighting stagger or knockdown keeps a walker open to a takedown, ms.
+    -- How long a 'bs:z:staggered' report keeps a walker open to a takedown, ms.
     staggerWindow = 3000,
 
-    -- Clip pairs played together (plyr on you, victim on the walker). The first pair that loads is used;
-    -- /ztakedownanims lists what loads on your client.
-    takedown = {
-        killAt    = 0.75,     -- fraction of the clip where the kill is reported
-        controlMs = 350,      -- how long to wait for control of the walker before using the short clip
-        sceneOffset = vector3(0.0, 0.0, -1.0),
-        rear = {
-            fists   = { { dict = UC, plyr = 'plyr_stealth_kill_unarmed_a', victim = 'victim_stealth_kill_unarmed_a' },
-                        { dict = UC, plyr = 'plyr_takedown_rear_lefthook', victim = 'victim_takedown_rear_lefthook' },
-                        { dict = UC, plyr = 'plyr_stealth_kill_unarmed_hook_r', victim = 'victim_stealth_kill_unarmed_hook_r' } },
-            knife   = { { dict = KN, plyr = 'plyr_knife_rear_takedown', victim = 'victim_knife_rear_takedown' } },
-            small   = { { dict = SW, plyr = 'plyr_rear_takedown', victim = 'victim_rear_takedown' } },
-            hatchet = { { dict = HT, plyr = 'plyr_rear_takedown', victim = 'victim_rear_takedown' },
-                        { dict = SW, plyr = 'plyr_rear_takedown', victim = 'victim_rear_takedown' } },
-            large   = { { dict = LW, plyr = 'plyr_rear_takedown_bat_r_facehit', victim = 'victim_rear_takedown_bat_r_facehit' } },
+    -- Paired clips: plyr on you, victim on the walker, both from the same dict so they line up.
+
+    -- hitAt: fraction of the clip where the blow lands, used when the clip has no hit tag (/ztakedownanims shows both).
+    -- One pair of the list is picked at random each time. /ztakedownanims lists what loads on your client.
+    pairs = {
+        fists = {
+            front = { { dict = UC, plyr = 'plyr_takedown_front_uppercut', victim = 'victim_takedown_front_uppercut', hitAt = 0.40 },
+                      { dict = UC, plyr = 'plyr_takedown_front_elbow',    victim = 'victim_takedown_front_elbow',    hitAt = 0.40 },
+                      { dict = UV, plyr = 'plyr_takedown_front_cross_r',  victim = 'victim_takedown_front_cross_r',  hitAt = 0.40 },
+                      { dict = UV, plyr = 'plyr_takedown_front_headbutt', victim = 'victim_takedown_front_headbutt', hitAt = 0.40 } },
+            rear  = { { dict = UC, plyr = 'plyr_takedown_rear_lefthook',  victim = 'victim_takedown_rear_lefthook',  hitAt = 0.40 },
+                      { dict = UV, plyr = 'plyr_takedown_rear_righthook', victim = 'victim_takedown_rear_righthook', hitAt = 0.40 },
+                      { dict = UV, plyr = 'plyr_takedown_rear_backhit',   victim = 'victim_takedown_rear_backhit',   hitAt = 0.40 } },
+            stealth = { { dict = US, plyr = 'plyr_stealth_kill_unarmed_hook_r', victim = 'victim_stealth_kill_unarmed_hook_r', hitAt = 0.45 },
+                        { dict = UC, plyr = 'plyr_stealth_kill_unarmed_a',      victim = 'victim_stealth_kill_unarmed_a',      hitAt = 0.45 } },
         },
-        -- Staggered walker facing you
-        front = {
-            fists   = { { dict = UC, plyr = 'plyr_takedown_front_uppercut', victim = 'victim_takedown_front_uppercut' },
-                        { dict = UC, plyr = 'plyr_takedown_front_elbow', victim = 'victim_takedown_front_elbow' } },
-            knife   = { { dict = KN, plyr = 'plyr_knife_front_takedown', victim = 'victim_knife_front_takedown' } },
-            small   = { { dict = SW, plyr = 'plyr_front_takedown', victim = 'victim_front_takedown' } },
-            hatchet = { { dict = HT, plyr = 'plyr_front_takedown', victim = 'victim_front_takedown' } },
-            large   = { { dict = LW, plyr = 'plyr_front_takedown_bat_headhit', victim = 'victim_front_takedown_bat_headhit' } },
+        knife = {
+            front   = { { dict = KN, plyr = 'plyr_knife_front_takedown', victim = 'victim_knife_front_takedown', hitAt = 0.45 } },
+            rear    = { { dict = KN, plyr = 'plyr_knife_rear_takedown',  victim = 'victim_knife_rear_takedown',  hitAt = 0.45 } },
+            stealth = { { dict = KN, plyr = 'plyr_knife_stealth_kill',   victim = 'victim_knife_stealth_kill',   hitAt = 0.45 } },
         },
-        -- Walker on the ground: player clip only
-        ground = {
-            knife = { { dict = KN, clip = 'ground_attack_on_spot', time = 1100 } },
-            fists = { { dict = UC, clip = 'ground_attack_on_spot', time = 1500 } },
+        large = {
+            front   = { { dict = LW, plyr = 'plyr_front_takedown_bat_headhit',  victim = 'victim_front_takedown_bat_headhit',  hitAt = 0.40 } },
+            rear    = { { dict = LW, plyr = 'plyr_rear_takedown_bat_r_facehit', victim = 'victim_rear_takedown_bat_r_facehit', hitAt = 0.40 } },
+            stealth = { { dict = LW, plyr = 'plyr_stealth_kill', victim = 'victim_stealth_kill', hitAt = 0.45 } },
         },
-        -- Used when no pair loads or the walker could not be lined up
-        fallback = { { dict = KN, clip = 'ground_attack_on_spot', time = 1100 },
-                     { dict = UC, clip = 'ground_attack_on_spot', time = 1500 } },
-        weapons = {
-            hatchet = { 'WEAPON_HATCHET', 'WEAPON_STONE_HATCHET', 'WEAPON_MACHETE', 'WEAPON_BATTLEAXE' },
-            knife   = { 'WEAPON_KNIFE', 'WEAPON_SWITCHBLADE', 'WEAPON_DAGGER', 'WEAPON_BOTTLE' },
-            small   = { 'WEAPON_HAMMER', 'WEAPON_WRENCH', 'WEAPON_NIGHTSTICK', 'WEAPON_FLASHLIGHT', 'WEAPON_KNUCKLE' },
+        small = {
+            front   = { { dict = SW, plyr = 'plyr_front_takedown', victim = 'victim_front_takedown', hitAt = 0.40 } },
+            rear    = { { dict = SW, plyr = 'plyr_rear_takedown',  victim = 'victim_rear_takedown',  hitAt = 0.40 } },
+            stealth = { { dict = SW, plyr = 'plyr_stealth_kill',   victim = 'victim_stealth_kill',   hitAt = 0.45 } },
+        },
+        hatchet = {
+            front = { { dict = HT, plyr = 'plyr_front_takedown',   victim = 'victim_front_takedown',   hitAt = 0.40 },
+                      { dict = HT, plyr = 'plyr_front_takedown_b', victim = 'victim_front_takedown_b', hitAt = 0.40 } },
+            rear  = { { dict = HT, plyr = 'plyr_rear_takedown',    victim = 'victim_rear_takedown',    hitAt = 0.40 },
+                      { dict = HT, plyr = 'plyr_rear_takedown_b',  victim = 'victim_rear_takedown_b',  hitAt = 0.40 } },
+        },
+        machete = {
+            front = { { dict = MC, plyr = 'plyr_front_takedown',   victim = 'victim_front_takedown',   hitAt = 0.40 },
+                      { dict = MC, plyr = 'plyr_front_takedown_b', victim = 'victim_front_takedown_b', hitAt = 0.40 } },
+            rear  = { { dict = MC, plyr = 'plyr_rear_takedown',    victim = 'victim_rear_takedown',    hitAt = 0.40 },
+                      { dict = MC, plyr = 'plyr_rear_takedown_b',  victim = 'victim_rear_takedown_b',  hitAt = 0.40 } },
+        },
+        -- Gun butt takedowns (Zombies.Melee.takedownGuns = 'butt'). The rifle dict has no rifle rear kill, the shotgun one stands in.
+        rifle = {
+            front = { { dict = RF, plyr = 'player_front_takedown_kill',        victim = 'victim_front_takedown_kill',        hitAt = 0.45 } },
+            rear  = { { dict = RF, plyr = 'player_shotgun_takedown_kill_rear', victim = 'victim_shotgun_takedown_kill_rear', hitAt = 0.45 } },
+        },
+        shotgun = {
+            front = { { dict = RF, plyr = 'player_shotgun_takedown_kill_front', victim = 'victim_shotgun_takedown_kill_front', hitAt = 0.45 } },
+            rear  = { { dict = RF, plyr = 'player_shotgun_takedown_kill_rear',  victim = 'victim_shotgun_takedown_kill_rear',  hitAt = 0.45 } },
+        },
+        pistol = {
+            front = { { dict = PS, plyr = 'player_front_takedown_kill', victim = 'victim_front_takedown_kill', hitAt = 0.45 },
+                      { dict = PS, plyr = 'plyr_takedown_front_pistol', victim = 'victim_takedown_front_pistol', hitAt = 0.45 } },
+            rear  = { { dict = PS, plyr = 'player_rear_takedown_kill',  victim = 'victim_rear_takedown_kill',  hitAt = 0.45 },
+                      { dict = PS, plyr = 'plyr_takedown_rear_pistol',  victim = 'victim_takedown_rear_pistol',  hitAt = 0.45 } },
         },
     },
+
+    -- Which pair set a melee weapon uses. Anything not listed follows its Zombies.Melee.classes class:
+    -- blade -> knife, blunt -> large, fists -> fists.
+    pairSetByWeapon = {
+        WEAPON_HATCHET = 'hatchet', WEAPON_STONE_HATCHET = 'hatchet', WEAPON_BATTLEAXE = 'hatchet',
+        WEAPON_MACHETE = 'machete',
+        WEAPON_HAMMER = 'small', WEAPON_WRENCH = 'small', WEAPON_NIGHTSTICK = 'small', WEAPON_FLASHLIGHT = 'small',
+        WEAPON_BOTTLE = 'small', WEAPON_KNUCKLE = 'fists',
+    },
+    pairSetByClass = { blade = 'knife', blunt = 'large', fists = 'fists' },
+
+    -- Stomps and ground strikes on a walker that is down or crawling, by where it lies around you
+    -- (0 = ahead, 90 = to your right, -90 = left, 180 = behind). Player clip only: the walker is already on the ground.
+    ground = {
+        fists = { dict = UC, ['0'] = 'ground_attack_0', ['90'] = 'ground_attack_90', ['-90'] = 'ground_attack_-90', ['180'] = 'ground_attack_180', spot = 'ground_attack_on_spot' },
+        knife = { dict = KN, ['0'] = 'ground_attack_0', ['90'] = 'ground_attack_90', ['-90'] = 'ground_attack_-90', ['180'] = 'ground_attack_180', spot = 'ground_attack_on_spot' },
+        large = { dict = LW, ['0'] = 'ground_attack_0', ['90'] = 'ground_attack_90', ['-90'] = 'ground_attack_-90', ['180'] = 'ground_attack_180', spot = 'ground_attack_on_spot' },
+        small = { dict = SW, ['0'] = 'ground_attack_0', ['90'] = 'ground_attack_90', ['-90'] = 'ground_attack_-90', ['180'] = 'ground_attack_180', spot = 'ground_attack_on_spot' },
+    },
+    -- Which ground set a pair set uses (sets without their own ground clips borrow one)
+    groundBySet = { fists = 'fists', knife = 'knife', large = 'large', small = 'small', hatchet = 'large', machete = 'large',
+                    rifle = 'fists', shotgun = 'fists', pistol = 'fists' },
+
+    -- Shove clips (melee@unarmed@streamed_core): standing and while running
+    shoveClip = { dict = UC, still = 'shove', running = 'running_shove' },
+
+    -- Flags for the two-clip fallback (TaskPlayAnimAdvanced). 4096 extract initial offset + 1024 override physics
+    -- + 131072 force start; the walker's half also holds its last frame (+2) until it is ragdolled.
+    advancedFlags = { player = 136192, victim = 136194 },
+    -- Synchronised scene: per-ped flags (4 = cannot be interrupted)
+    sceneFlags = { player = 4, victim = 4 },
+    -- Pair origin height: raised or lowered so the player's clip starts at his current root height (fixes walkers
+    -- left sunk to the waist after a takedown). false = the old feet-height origin. originZ is added on top.
+    originAuto = true,
+    -- Clip tags looked up for the moment of the blow before falling back to the pair's hitAt
+    hitTags = { 'Hit', 'MeleeHit', 'Impact', 'Fire' },
 }
 
--- Aimed melee finisher: hold aim (RMB) with a melee weapon and attack a walker in front for a head strike kill.
+-- Aimed melee finisher: hold aim (RMB) with a melee weapon (or fists) and attack a walker in front.
+-- Only on a staggered or low-health walker (Zombies.Melee.finisherNeedsOpening), checked again by the server.
+-- Plays the same paired takedown as cl_execute (front or rear pair by where you stand).
 Zombies.Finisher = {
     enabled   = true,
     range     = 1.6,
     frontDot  = 0.5,     -- how much it must be in front of you (1.0 = dead ahead)
     cooldown  = 1500,
-    unarmed   = true,    -- bare hands count too
-    stamina   = 0.0,     -- stamina cost (0 = off)
-    killAt    = 0.55,    -- fraction of the anim where the kill is reported
-    -- Clip pairs (from DurtyFree animDictsCompact). plyr = player, victim = zombie.
-    anims = {
-        hatchet = { dict = 'melee@hatchet@streamed_core', plyr = 'plyr_front_takedown', victim = 'victim_front_takedown', time = 1600 },
-        knife   = { dict = 'melee@knife@streamed_core', plyr = 'plyr_knife_front_takedown', victim = 'victim_knife_front_takedown', time = 1500 },
-        large   = { dict = 'melee@large_wpn@streamed_core', plyr = 'plyr_front_takedown_bat_headhit', victim = 'victim_front_takedown_bat_headhit', time = 1600 },
-        small   = { dict = 'melee@small_wpn@streamed_core', plyr = 'plyr_front_takedown', victim = 'victim_front_takedown', time = 1500 },
-        fists   = { dict = 'melee@unarmed@streamed_core', plyr = 'plyr_takedown_front_uppercut', victim = 'victim_takedown_front_uppercut', time = 1500 },
-    },
-    weapons = {
-        hatchet = { 'WEAPON_HATCHET', 'WEAPON_STONE_HATCHET', 'WEAPON_MACHETE', 'WEAPON_BATTLEAXE' },
-        knife   = { 'WEAPON_KNIFE', 'WEAPON_SWITCHBLADE', 'WEAPON_DAGGER', 'WEAPON_BOTTLE' },
-        small   = { 'WEAPON_HAMMER', 'WEAPON_WRENCH', 'WEAPON_NIGHTSTICK', 'WEAPON_FLASHLIGHT', 'WEAPON_KNUCKLE' },
-        -- Anything else in GROUP_MELEE uses large (bat, crowbar, golf club, pool cue...).
-    },
+    stamina   = 0.0,     -- extra stamina cost (bs_core bar, 0 = off)
 }
 
 Zombies.Horde = {
@@ -1130,25 +1184,152 @@ Zombies.Vehicle = {
     proofRadius    = 15.0,   -- walkers this close to a moving car ignore engine crash damage
 }
 
--- Hooks for bs_fighting freeflow combat. enabled = false turns all of them off.
-Zombies.Combat = {
-    enabled       = true,
-    maxAttackers  = 2,       -- different walkers allowed to take turns on one player; 0 = no limit
-    tokenHoldMs   = 900,     -- a walker keeps its turn this long after its swing
-    windupEvent   = true,    -- raises bs:z:windup on the victim's client before a swing lands
-    windupLeadMs  = 300,     -- extra telegraph before the swing clip, so a counter has time; 0 = off
-    victimControl = true,    -- RequestVictim export (paired clips)
-    victimHoldMs  = 3000,    -- AI pauses at most this long on a held walker
-    -- Melee hits to kill a standard walker (scaled to its max health). Blades kill in one, blunt takes 2-4, fists 5+.
-    -- A head hit counts meleeHeadMult times. Finishers always kill. Weapons not listed keep the old rule.
-    meleeHeadMult = 1.5,
-    meleeHits = {
-        WEAPON_KNIFE = 1, WEAPON_MACHETE = 1, WEAPON_HATCHET = 1, WEAPON_BATTLEAXE = 1, WEAPON_STONE_HATCHET = 1,
-        WEAPON_SWITCHBLADE = 1, WEAPON_DAGGER = 1,
-        WEAPON_BAT = 3, WEAPON_CROWBAR = 3, WEAPON_HAMMER = 3, WEAPON_WRENCH = 3, WEAPON_NIGHTSTICK = 3,
-        WEAPON_GOLFCLUB = 4, WEAPON_POOLCUE = 4, WEAPON_FLASHLIGHT = 4, WEAPON_KNUCKLE = 4, WEAPON_BOTTLE = 4,
-        WEAPON_UNARMED = 6,
+-- Melee feel (client/cl_melee.lua, server bs:z:dmg). F1 > Melee feel.
+Zombies.Melee = {
+    -- Hits register when the weapon (or fist) actually touches the walker, not when the swing starts.
+    -- false = the old swing-start cone: nearest walker within meleeRange / meleeHalfAngle (Zombies.Damage).
+    contact = true,
+
+    -- Contact detector. The swing is GTA's own; this only watches where the weapon goes.
+    contactDelayMs   = 60,    -- ignore the first ms of a swing (the weapon is still at rest)
+    contactWindowMs  = 900,   -- stop watching a swing after this long
+    comboGapMs       = 280,   -- a new attack press this long after the swing began starts a new swing (combos)
+    minTipSpeed      = 1.2,   -- m/s, relative to the player; a weapon slower than this cannot hit
+    weaponRadius     = 0.08,  -- thickness added around the weapon's long axis, m
+    fistRadius       = 0.09,  -- thickness around forearm-to-hand, m
+    candidateRange   = 3.5,   -- walkers further than this from the player are not tested, m
+    maxTargetsPerSwing = 1,   -- one walker per swing
+    sweepSteps       = 3,     -- in-between positions tested per frame so a fast swing cannot skip through a walker
+
+    -- Weapon classes. Phase 2 hangs reactions on these; hits-to-kill below uses them now.
+    -- Any GROUP_MELEE weapon not listed counts as blunt; bare hands are fists.
+    classes = {
+        WEAPON_KNIFE = 'blade', WEAPON_DAGGER = 'blade', WEAPON_SWITCHBLADE = 'blade', WEAPON_MACHETE = 'blade',
+        WEAPON_HATCHET = 'blade', WEAPON_BATTLEAXE = 'blade', WEAPON_STONE_HATCHET = 'blade', WEAPON_BOTTLE = 'blunt',
+        WEAPON_BAT = 'blunt', WEAPON_CROWBAR = 'blunt', WEAPON_HAMMER = 'blunt', WEAPON_WRENCH = 'blunt',
+        WEAPON_NIGHTSTICK = 'blunt', WEAPON_GOLFCLUB = 'blunt', WEAPON_POOLCUE = 'blunt', WEAPON_FLASHLIGHT = 'blunt',
+        WEAPON_KNUCKLE = 'fists', WEAPON_UNARMED = 'fists',
     },
-    stagger       = true,    -- SetStaggered export
-    staggerAnim   = { dict = 'melee@unarmed@streamed_core', clip = 'hit_heavy_punch_a', ms = 900 },
+
+    -- Hits to kill a standard walker: blades 1, blunt 2-4, fists 5+. Finishers and takedowns always kill.
+    -- false = the old rule (meleeDamageScale, most weapons one-shot).
+    hitsToKill = true,
+    classHits = { blade = 1, blunt = 3, fists = 6 },
+    -- Weapons that differ from their class
+    weaponHits = {
+        WEAPON_GOLFCLUB = 4, WEAPON_POOLCUE = 4, WEAPON_FLASHLIGHT = 4, WEAPON_BOTTLE = 4,
+        WEAPON_KNUCKLE = 5,
+    },
+    -- Bonuses can never bring a class below this many hits (fists never one-shot)
+    minHits = { blade = 1, blunt = 2, fists = 4 },
+    -- A head hit is worth this many body hits. 1.0 = the head counts the same.
+    headMult = 1.5,
+    -- How much a type's health changes the count, from its base health against a walker's (brute 850 vs 220 = 3.9x,
+    -- crawler 90 = 0.4x). hits x ratio ^ toughScaling: 0 = every type dies in the same count, 1 = fully proportional.
+    -- 0.5: a bat needs 6 on a brute and 2 on a crawler, a knife 2 on a brute. Difficulty health does not change counts.
+    toughScaling = 0.5,
+
+    -- Player bonuses, server side: the melee-damage perk (bs_skills, effect meleeDamage) and the class
+    -- meleeDamageMult (bs_core). bonus = perk * perkStrength + (classMult - 1) * classStrength, kept within
+    -- -bonusCap..bonusCap, and the hits needed are multiplied by (1 - bonus), never below minHits.
+    -- Heavy swing alone (+12%): no class loses a hit. Heavy swing on a Hunter (1.30): +42% capped to +35%,
+    -- so a bat goes 3 -> 2, fists 6 -> 4, a golf club 4 -> 3. A Medic (0.90) needs a bit more (bat 3 -> 4).
+    perkStrength = 1.0,
+    classStrength = 1.0,
+    bonusCap = 0.35,
+
+    -- Your hit on a walker in its bite windup cancels the bite. It cannot attack again for windupRecoverMs.
+    windupCancel = true,
+    windupRecoverMs = 900,
+
+    react          = true,   -- every melee hit makes the walker flinch by the side it was hit on
+    flinchPush     = 0.2,    -- how far a flinch moves the walker away from you, m (a short glide, never a physics force)
+    staggerBlunt   = true,   -- blunt hits also stagger (full-body stumble); blades and fists only flinch
+    staggerMs      = 1500,   -- how long a staggered walker counts as staggered (finisher / takedown eligibility), ms
+    staggerHoldMaxMs = 1400, -- longest the stagger clip may hold the walker's chase re-task, ms
+    staggerPush    = 0.45,   -- how far a stagger moves the walker away from you, m (on top of the stumble clip's own step)
+    staggerHoldsBite = false, -- true: a walker cannot start a bite while its stagger clip plays (changes bite timing, owner call)
+    knockdown      = true,   -- heavy blunt hits can knock a walker down (ragdoll, only after your swing has ended)
+    knockdownHeavyAttack = true, -- a heavy attack (held) with any blunt weapon knocks down
+    knockdownChance = 0.2,   -- chance a normal hit from a heavy blunt weapon (heavyBlunt) knocks down, 0-1
+    heavyBlunt     = { WEAPON_BAT = true, WEAPON_CROWBAR = true, WEAPON_WRENCH = true },
+    knockdownMs    = 1800,   -- time on the ground before it gets up, ms
+    knockdownPush  = 0.4,    -- how far it is moved away from you just before it falls, m (no force on the ragdoll)
+    pushMax        = 0.6,    -- no push moves a walker further than this, whatever the values above say, m
+    pushMs         = 150,    -- a push glides over this long, ms (wall in the way = shorter push)
+    noKnockdownTypes = { brute = true }, -- types that stagger but are never knocked down
+    fillerReact    = true,   -- filler walkers react on your screen at once, before their promotion completes
+    reactClips = {           -- verified with bsclipcheck (see the phase 2 note); config only
+        flinch  = { dict = 'melee@large_wpn@streamed_core', front = 'melee_damage_front', back = 'melee_damage_back',
+                    left = 'melee_damage_left', right = 'melee_damage_right' },
+        stagger = { dict = 'reaction@shove', front = 'shoved_front', back = 'shoved_back',
+                    left = 'shoved_left', right = 'shoved_right' },
+    },
+
+    -- Hit weight, on the attacker's screen only (local time, never the server or other players)
+    hitStopMs      = 50,     -- hit-stop length on contact, ms; 0 = off
+    hitStopScale   = 0.3,    -- local time speed during the hit-stop (1 = no slow-down)
+    hitShake       = 0.05,   -- small camera jolt on contact; 0 = off
+
+    -- Blades bleed more (client/cl_combat_feedback.lua)
+    bladeBleed     = true,   -- bigger blood burst, wound on the body and a blood decal on blade hits
+    bladeBloodScale = 1.6,   -- blade blood burst size against a normal hit
+
+    -- Stamina (bs_core stamina bar, 0-100). Zombies.MeleeStamina(cost) is the shared helper.
+    staminaCost    = 4,      -- stamina per swing (each combo blow counts)
+    shoveStaminaCost = 8,    -- stamina per shove (for the shove, built separately)
+    tiredNoStagger = true,   -- out of stamina: the swing still lands and hurts but cannot stagger or knock down
+    tiredBelow     = 4,      -- stamina under this at swing start counts as out of stamina
+
+    -- Phase 2b: paired takedowns, automatic takedown on a killing blow, finisher gate, takedown camera, shove, stomp.
+
+    takedownAlign    = 'scene',  -- 'scene' = one synchronised scene for both bodies; 'advanced' = two matched clips. A scene that fails its checks falls back to advanced
+    takedownSlideMs  = 180,      -- the walker slides into the pair's start spot over this long instead of teleporting, ms
+    takedownMaxOffset = 2.5,     -- a pair whose start spot is further than this from the walker is refused (broken clip offset), m
+    takedownMaxSlide = 0.8,      -- the walker may slide this far into its start spot, m
+    takedownPlayerMove = 0.6,    -- the player may step this far toward the walker to line the pair up, m; further = refused, normal death
+    takedownAlignTolerance = 0.35, -- each body must start within this of its start spot, checked a frame in; else refused, normal death, m
+    takedownRemote   = false,    -- true: a walker another player controls plays its half on that client (one round trip late, unchecked)
+    takedownControlMs = 400,     -- how long to wait for control of the walker before its owner plays the walker's half, ms
+    takedownHitAt    = 0.45,     -- moment of the blow (fraction of the clip) for a pair with no hit tag and no hitAt of its own
+    takedownHitStopMs = 90,      -- hit-stop at the blow of a takedown, ms; 0 = off
+    takedownHitStopScale = 0.25, -- game speed on your screen during that hit-stop
+    takedownMenu     = true,     -- ALT menu "Take down" on unaware, staggered or downed walkers (stealth kills)
+    takedownStealth  = true,     -- an unaware walker taken from behind gets the quiet stealth-kill pair when the weapon has one
+    takedownGuns     = 'butt',   -- holding a gun: 'butt' = rifle/pistol butt takedown pairs, 'holster' = put it away first, then fists
+    autoTakedown     = true,     -- a killing melee blow plays a paired takedown instead of the normal death (the server decides)
+    autoChance       = 0.85,     -- chance per killing blow, after the cooldown and crowd checks, 0-1
+    autoCooldownMs   = 4000,     -- shortest time between two automatic takedowns for one player, ms
+    autoCrowdRadius  = 2.5,      -- other walkers within this of you that are hunting you count as a crowd, m
+    autoCrowdMax     = 0,        -- more walkers than this in the crowd radius = normal death, no cinematic
+    autoSkipTypes    = { brute = true }, -- types that never get one (no pair suits them); crawlers get the stomp instead. Config only
+    autoTimeoutMs    = 5000,     -- the server kills the walker anyway if the takedown has not landed by then, ms
+    finisherNeedsOpening = true, -- the aimed finisher only works on a staggered or low-health walker (the server checks again)
+    finisherLowHealth = 0.35,    -- low health = at or under this share of the walker's max health
+    finisherFists    = true,     -- bare hands can finish too (still only an eligible walker)
+    takedownCam      = 'player', -- 'player' = each player picks in ESC > Settings; 'force' = kill-cam for all (Off stays Off); 'disable' = no kill-cam
+    camPunchShake    = 0.25,     -- camera punch: shake strength at the blow
+    camPunchFov      = 6.0,      -- camera punch: push-in at the blow, degrees of FOV (third person only)
+    camPunchMs       = 160,      -- camera punch: push-in length, ms
+    killCamDistance  = 2.4,      -- kill-cam: distance from the pair, m
+    killCamHeight    = 0.45,     -- kill-cam: height above the pair's chest, m
+    killCamFov       = 50.0,     -- kill-cam: field of view
+    shove            = true,     -- the shove key pushes a walker off you and staggers it (no damage)
+    shoveRange       = 1.7,      -- shove reach, m
+    shoveCooldownMs  = 1200,     -- shortest time between shoves, ms
+    shoveStaggerMs   = 1200,     -- a shoved walker counts as staggered this long (finisher / takedown), ms
+    shoveHitMs       = 220,      -- when the shove lands after the key press, ms
+    shoveFlinchTypes = { brute = true }, -- types a shove only flinches. Config only
+    shoveKeyDevice   = 'MOUSE_BUTTON', -- default device of the shove key (players rebind it in FiveM key bindings). Config only
+    shoveKey         = 'MOUSE_MIDDLE', -- default shove key. Config only
+    stomp            = true,     -- the shove key on a crawler at your feet stomps it dead (server-checked)
+    stompRange       = 1.5,      -- how close a crawler must be for a stomp, m
+    stompCooldownMs  = 900,      -- shortest time between stomps, ms
+    stompHitAt       = 0.45,     -- moment of the stomp (fraction of the clip)
+    -- Ground guard (cl_takedown_pair.lua): a walker released from a takedown, stagger or knockdown is checked on the
+    -- owning client and lifted back on the surface if it ended up under it (logged once per cause, all with /zmeleedebug)
+    groundGuard      = true,
+    groundGuardSunkBelow = 0.55, -- a standing walker whose root is less than this over the surface is sunk (standing = ~1.0), m
+    groundGuardRise  = 1.3,      -- the surface is probed from this far above the walker's root, m. Config only
+    groundGuardStand = 1.0,      -- root height over the surface it is put back at, m. Config only
 }

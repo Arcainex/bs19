@@ -1,0 +1,118 @@
+/* Carter's Inventory: CRAFT tab (js/craft.js builds the DOM). Restyle only, every rule under .carter so the legacy look
+   is untouched when the view is off. Colours and faces come from carter/tokens.css; the legacy palette variables are
+   pointed at those tokens inside the tab so the older rules follow without being copied. */
+
+.carter .craft {
+    --amber: var(--c-red); --bone: var(--c-text); --dust: var(--c-dim); --good: var(--c-green); --danger: var(--c-red);
+    --line: var(--c-line); --line2: var(--c-line); --panel: var(--c-panel); --panel2: var(--c-panel-2); --mono: var(--c-font-mono);
+    --t-acc: 232, 72, 59; /* rgb of --c-red, for the legacy rgba() tints */
+    --t-deco: linear-gradient(transparent, transparent); --t-tex: linear-gradient(transparent, transparent);
+    gap: var(--c-gap); color: var(--c-text); font-family: var(--c-font-body);
+}
+
+/* header strip */
+.carter .craft .craft__head { gap: 16px; padding: 12px 16px; background: var(--c-panel); border: 1px solid var(--c-line); border-left: 1px solid var(--c-line); border-radius: var(--c-radius); }
+.carter .craft .craft__title { font: 700 24px/1 var(--c-font-head); letter-spacing: .04em; text-transform: uppercase; color: var(--c-text); white-space: nowrap; }
+.carter .craft .craft__title::before { content: ''; display: inline-block; width: 4px; height: .95em; margin-right: 10px; vertical-align: -.08em; background: var(--c-red); transform: skewX(-16deg); }
+.carter .craft .craft__hint { font: 400 13px/1.3 var(--c-font-body); color: var(--c-dim); }
+.carter .craft .craft__chip { font: 600 12px/1 var(--c-font-head); letter-spacing: .1em; text-transform: uppercase; padding: 6px 10px;
+    border: 1px solid var(--c-line); border-radius: var(--c-radius); color: var(--c-dim); background: rgba(255, 255, 255, .03); }
+.carter .craft .craft__chip--good { color: var(--c-green); border-color: var(--c-green); }
+.carter .craft .craft__chip--warn { color: var(--c-red); border-color: var(--c-red); background: var(--c-red-dim); }
+.carter .craft .craft__head .cfuel .clabel { margin: 0; }
+
+/* panels */
+.carter .craft .cbox { background: var(--c-panel); border: 1px solid var(--c-line); border-radius: var(--c-radius); }
+.carter .craft .cbox__head { gap: 10px; padding: 12px 14px 10px; border-bottom: 1px solid var(--c-line);
+    font: 600 13px/1 var(--c-font-mono); letter-spacing: .04em; color: var(--c-dim); }
+.carter .craft .cbox__head b { font: 700 19px/1 var(--c-font-head); letter-spacing: .05em; text-transform: uppercase; color: var(--c-text); }
+.carter .craft .cbox__head b::before { content: ''; display: inline-block; width: 4px; height: .95em; margin-right: 9px; vertical-align: -.08em; background: var(--c-red); transform: skewX(-16deg); }
+.carter .craft .cbox__body { padding: 10px; scrollbar-color: var(--c-red) transparent; }
+.carter .craft .cbox__body::-webkit-scrollbar-thumb { background: var(--c-red); border-radius: 0; }
+
+/* search + category chips */
+.carter .craft .ctools { top: -10px; margin: -10px -10px 8px; padding: 10px; background: linear-gradient(var(--c-panel-2), var(--c-panel-2)), var(--c-bg); border-bottom: 1px solid var(--c-line); }
+.carter .craft .csearch { height: 34px; margin-bottom: 8px; padding: 0 12px; background: rgba(0, 0, 0, .35); border: 1px solid var(--c-line); border-radius: var(--c-radius);
+    color: var(--c-text); font: 600 14px/1 var(--c-font-head); letter-spacing: .12em; text-transform: uppercase; }
+.carter .craft .csearch::placeholder { color: var(--c-dim); }
+.carter .craft .csearch:focus { border-color: var(--c-red); }
+.carter .craft .ccats { gap: 5px; }
+.carter .craft .ccat { padding: 7px 11px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(255, 255, 255, .04);
+    color: var(--c-dim); opacity: 1; font: 600 13px/1 var(--c-font-head); letter-spacing: .1em; text-transform: uppercase; }
+.carter .craft .ccat:hover { color: var(--c-text); border-color: var(--c-dim); }
+.carter .craft .ccat.is-on { color: #fff; background: var(--c-red); border-color: var(--c-red); }
+
+/* recipe rows */
+.carter .craft .crow { gap: 12px; padding: 7px 9px; margin-bottom: 4px; min-height: 52px; border: 1px solid transparent; border-radius: var(--c-radius); background: rgba(255, 255, 255, .025); }
+.carter .craft .crow:hover { background: rgba(255, 255, 255, .06); border-color: var(--c-line); }
+.carter .craft .crow.is-sel { border-color: var(--c-red); background: var(--c-red-dim); box-shadow: inset 3px 0 0 var(--c-red); }
+.carter .craft .crow.is-off { opacity: .5; }
+.carter .craft .crow__name { font: 700 15px/1.15 var(--c-font-head); letter-spacing: .04em; text-transform: uppercase; color: var(--c-text); }
+.carter .craft .crow__sub { font: 400 11px/1.3 var(--c-font-mono); letter-spacing: 0; color: var(--c-dim); }
+.carter .craft .crow__name .crow__sub { color: var(--c-red); font-weight: 700; }
+.carter .craft .crow__time { color: var(--c-text); opacity: .8; }
+.carter .craft .crow.is-off .crow__time { color: var(--c-dim); }
+
+/* item plates */
+.carter .craft .cicon { border: 1px solid var(--c-line); border-radius: var(--c-radius);
+    background: linear-gradient(140deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02) 70%), rgba(0, 0, 0, .25); }
+.carter .craft .crow .cicon { width: 42px; height: 42px; }
+.carter .craft .cicon--lg { width: 112px; height: 112px; padding: 10px; border-color: var(--c-line); }
+
+/* detail */
+.carter .craft .cdetail { gap: 16px; padding: 14px; }
+.carter .craft .cdetail__top { gap: 16px; }
+.carter .craft .cdetail__name { font: 700 30px/1 var(--c-font-head); letter-spacing: .03em; text-transform: uppercase; color: var(--c-text); }
+.carter .craft .cdetail__meta { margin-top: 8px; font: 400 12px/1.3 var(--c-font-mono); color: var(--c-dim); }
+.carter .craft .cdetail__meta s { color: var(--c-red); }
+.carter .craft .clabel { margin-bottom: 6px; font: 600 12px/1 var(--c-font-head); letter-spacing: .14em; text-transform: uppercase; color: var(--c-dim); }
+.carter .craft .ccost { gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--c-line); }
+.carter .craft .ccost .cicon { width: 34px; height: 34px; }
+.carter .craft .ccost__name { font: 600 14px/1.2 var(--c-font-head); letter-spacing: .04em; text-transform: uppercase; color: var(--c-text); }
+.carter .craft .ccost__n { font: 700 14px/1 var(--c-font-mono); }
+.carter .craft .ccost.is-ok .ccost__n { color: var(--c-green); }
+.carter .craft .ccost.is-short .ccost__n { color: var(--c-red); }
+.carter .craft .cblock { padding: 8px 10px; border-left: 2px solid var(--c-red); background: var(--c-red-dim); color: var(--c-text); font: 600 13px/1.3 var(--c-font-head); letter-spacing: .04em; }
+.carter .craft .cqty { gap: 6px; padding-top: 14px; border-top: 1px solid var(--c-line); }
+.carter .craft .cqty input { width: 52px; height: 34px; padding: 0; background: rgba(0, 0, 0, .35); border: 1px solid var(--c-line); border-radius: var(--c-radius); color: var(--c-text); font: 700 14px/1 var(--c-font-mono); }
+
+/* buttons: plain chip, red primary */
+.carter .craft .cbtn { padding: 9px 14px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(255, 255, 255, .04);
+    color: var(--c-text); font: 700 13px/1 var(--c-font-head); letter-spacing: .12em; text-transform: uppercase; }
+.carter .craft .cbtn:hover:not(:disabled) { border-color: var(--c-text); color: var(--c-text); background: rgba(255, 255, 255, .08); }
+.carter .craft .cbtn--sm { min-width: 34px; height: 34px; padding: 0 10px; font-size: 12px; letter-spacing: .08em; }
+.carter .craft .cjob .cbtn--sm, .carter .craft .cbox__head .cbtn--sm { height: 26px; }
+.carter .craft .cbtn--go { min-width: 150px; height: 38px; background: var(--c-red); border-color: var(--c-red); color: #fff; font-size: 15px; }
+.carter .craft .cbtn--go:hover:not(:disabled) { background: var(--c-red); border-color: var(--c-red); color: #fff; filter: brightness(1.12); }
+.carter .craft .cbtn--bad:hover:not(:disabled) { border-color: var(--c-red); color: var(--c-red); background: var(--c-red-dim); }
+.carter .craft .cbtn:disabled { opacity: .4; }
+
+/* queue jobs */
+.carter .craft .cjob { padding: 8px 10px; margin-bottom: 6px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(255, 255, 255, .03); }
+.carter .craft .cjob__top { gap: 10px; font: 700 14px/1.2 var(--c-font-head); letter-spacing: .04em; text-transform: uppercase; color: var(--c-text); }
+.carter .craft .cjob__state { font: 700 11px/1 var(--c-font-mono); letter-spacing: .04em; color: var(--c-dim); }
+.carter .craft .cjob__state.is-run { color: var(--c-amber); }
+.carter .craft .cjob__state.is-full { color: var(--c-red); }
+.carter .craft .cbar { height: 3px; margin-top: 8px; background: rgba(255, 255, 255, .08); }
+.carter .craft .cbar i { background: var(--c-red); }
+.carter .craft .cempty { padding: 16px; color: var(--c-dim); font: 400 13px/1.4 var(--c-font-body); }
+.carter .craft .cyield { padding: 4px 2px 10px; color: var(--c-dim); font: 400 12px/1.5 var(--c-font-body); }
+.carter .craft .cyield b { color: var(--c-green); font-family: var(--c-font-mono); font-weight: 700; }
+
+/* storage / machine slots */
+.carter .craft .cstore { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 5px; }
+.carter .craft .cslot { height: 62px; border: 1px solid var(--c-line); border-radius: var(--c-radius);
+    background: linear-gradient(140deg, rgba(255, 255, 255, .08), rgba(255, 255, 255, .02) 70%), rgba(0, 0, 0, .25); }
+.carter .craft .cslot:hover { border-color: var(--c-text); }
+.carter .craft .cslot b { right: 4px; bottom: 3px; font: 700 11px/1 var(--c-font-mono); color: var(--c-text); text-shadow: 0 1px 2px #000; }
+.carter .craft .cslot--empty { opacity: 1; background: rgba(0, 0, 0, .2); border-style: dashed; }
+.carter .craft .cslot--empty:hover { border-color: var(--c-line); }
+
+/* farm plot */
+.carter .craft .cfarm__state { font: 700 18px/1.1 var(--c-font-head); letter-spacing: .06em; text-transform: uppercase; color: var(--c-text); }
+.carter .craft .ctag { padding: 5px 9px; border: 1px solid var(--c-line); border-radius: var(--c-radius); color: var(--c-dim); font: 600 12px/1 var(--c-font-head); letter-spacing: .1em; text-transform: uppercase; }
+.carter .craft .ctag.is-on { color: var(--c-green); border-color: var(--c-green); }
+
+/* recycler fuel */
+.carter .craft .cfuel__track { height: 6px; background: rgba(255, 255, 255, .08); border-radius: var(--c-radius); overflow: hidden; }
+.carter .craft .cfuel__track i { background: var(--c-red); }

@@ -1,0 +1,52 @@
+/* Carter's Inventory: SETTINGS tab (markup in index.html, js/app.js paints it). Restyle only, every rule under .carter.
+   Each group becomes a panel with a red-slash title; segmented pickers become chips with a red active state. */
+
+.carter .settings {
+    --amber: var(--c-red); --bone: var(--c-text); --dust: var(--c-dim); --line: var(--c-line); --line2: var(--c-line); --soot: var(--c-bg);
+    --t-acc: 232, 72, 59; /* rgb of --c-red, for the legacy rgba() tints */
+    --t-deco: linear-gradient(transparent, transparent); --t-tex: linear-gradient(transparent, transparent);
+    gap: var(--c-gap); padding: 16px; color: var(--c-text); font-family: var(--c-font-body);
+    background: var(--c-panel); border: 1px solid var(--c-line); border-radius: var(--c-radius); scrollbar-color: var(--c-red) transparent;
+}
+.carter .settings::-webkit-scrollbar-thumb { background: var(--c-red); border-radius: 0; }
+
+/* search bar */
+.carter .settings .settings__bar { margin: -16px -16px 4px; padding: 12px 16px; border-bottom: 1px solid var(--c-line);
+    background: linear-gradient(var(--c-panel-2), var(--c-panel-2)), var(--c-bg); }
+.carter .settings .settings__search { height: 36px; padding: 0 12px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(0, 0, 0, .35);
+    color: var(--c-text); font: 600 14px/1 var(--c-font-head); letter-spacing: .12em; text-transform: uppercase; }
+.carter .settings .settings__search::placeholder { color: var(--c-dim); }
+.carter .settings .settings__search:focus { border-color: var(--c-red); }
+
+/* groups */
+.carter .settings .sgroup { padding: 14px 16px 16px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(255, 255, 255, .025); }
+.carter .settings .sgroup__title { margin: 0 0 14px; padding: 0 0 10px; border-bottom: 1px solid var(--c-line);
+    font: 700 20px/1 var(--c-font-head); letter-spacing: .05em; text-transform: uppercase; color: var(--c-text); }
+.carter .settings .sgroup__title::before { content: ''; display: inline-block; width: 4px; height: .95em; margin-right: 10px; vertical-align: -.08em; background: var(--c-red); transform: skewX(-16deg); }
+.carter .settings .sgroup__grid { gap: 16px 18px; }
+.carter .settings .setting { gap: 8px; }
+.carter .settings .setting__label { font: 700 13px/1.1 var(--c-font-head); letter-spacing: .1em; text-transform: uppercase; color: var(--c-text); }
+.carter .settings .setting__note { font: 400 12px/1.4 var(--c-font-body); color: var(--c-dim); opacity: 1; }
+.carter .settings .setting__value { align-self: flex-start; padding: 3px 7px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(0, 0, 0, .3);
+    color: var(--c-text); font: 700 12px/1 var(--c-font-mono); }
+
+/* segmented pickers as chips */
+.carter .settings .seg { gap: 4px; }
+.carter .settings .seg button { min-height: 32px; padding: 8px 10px; border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(255, 255, 255, .04);
+    color: var(--c-dim); font: 600 13px/1 var(--c-font-head); letter-spacing: .08em; text-transform: uppercase; }
+.carter .settings .seg button:hover { color: var(--c-text); border-color: var(--c-dim); }
+.carter .settings .seg button.is-active { color: #fff; background: var(--c-red); border-color: var(--c-red); }
+.carter .settings .seg button.is-locked { opacity: .5; }
+.carter .settings .seg button.is-locked::after { top: -8px; right: -4px; padding: 1px 4px; border-radius: var(--c-radius); background: var(--c-amber); color: var(--c-bg);
+    font: 700 10px/1.2 var(--c-font-head); letter-spacing: .06em; }
+.carter .settings .seg button .swatch i { border-color: rgba(255, 255, 255, .3); }
+
+/* sliders and colour wells */
+.carter .settings input[type=range] { accent-color: var(--c-red); }
+.carter .settings .setting input[type=color] { border: 1px solid var(--c-line); border-radius: var(--c-radius); background: rgba(0, 0, 0, .3); }
+
+/* HUD style preview */
+.carter .settings .hudprev { border-left: 3px solid var(--c-red); border-radius: var(--c-radius); background: rgba(0, 0, 0, .4); }
+.carter .settings .hudprev__id i { color: var(--c-red); }
+
+.carter .settings .hollow { color: var(--c-dim); font: 400 13px/1.5 var(--c-font-body); }

@@ -114,60 +114,6 @@ CreateThread(function()
 end)
 CreateThread(function() while true do Wait(60000);for _,state in pairs(states) do save(state) end end end)
 
-local lastFart, activeFart = {}, {}
-
-local function sendFart(src, event, ...)
-    local bucket = GetPlayerRoutingBucket(src)
-    for _, id in ipairs(GetPlayers()) do
-        local recipient = tonumber(id)
-        if GetPlayerRoutingBucket(recipient) == bucket then
-            TriggerClientEvent(event, recipient, ...)
-        end
-    end
-end
-
-local function stopFart(src)
-    if not activeFart[src] then return end
-    activeFart[src] = nil
-    sendFart(src, 'bs:bodily:fartStop', src)
-end
-
-RegisterNetEvent('bs:bodily:fartStart', function()
-    local src = source
-    local enabled = Bodily.funEnabled
-    if GetResourceState('bs_config') == 'started' then
-        local ok, value = pcall(function() return exports.bs_config:Get('Bodily.funEnabled', enabled) end)
-        if ok then enabled = value end
-    end
-    if not Bodily.enabled or not enabled or not ensure(src) or not alive(src) then return end
-    local ped = GetPlayerPed(src)
-    if ped == 0 or GetVehiclePedIsIn(ped, false) ~= 0 then return end
-    local now = GetGameTimer()
-    if activeFart[src] or now - (lastFart[src] or -100000) < Bodily.fartCooldown then return end
-    lastFart[src] = now
-    local variant = math.random(1, 20)
-    local pos = GetEntityCoords(ped)
-    activeFart[src] = now
-    sendFart(src, 'bs:bodily:fartStart', {x=pos.x,y=pos.y,z=pos.z}, variant, src)
-    SetTimeout(15000, function() if activeFart[src] == now then stopFart(src) end end)
-end)
-
-RegisterNetEvent('bs:bodily:fartStop', function()
-    local src = source
-    local started = activeFart[src]
-    if not started then return end
-    local remaining = 450 - (GetGameTimer() - started)
-    if remaining > 0 then
-        SetTimeout(remaining, function() if activeFart[src] == started then stopFart(src) end end)
-    else
-        stopFart(src)
-    end
-end)
-AddEventHandler('playerDropped', function()
-    stopFart(source)
-    lastFart[source] = nil
-end)
-
 RegisterNetEvent('bs:bodily:reliefEffect', function(kind, duration)
     local src = source
     local state = states[src]

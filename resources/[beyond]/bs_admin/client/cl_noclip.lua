@@ -4,26 +4,40 @@ Noclip = { active = false }
 
 local speed = Admin.Settings.noclipSpeed
 
+local controlledPed
+
 function Noclip.Toggle(state)
     if state == nil then state = not Noclip.active end
+    if state == Noclip.active then return state end
+    if state then
+        if AdminZSpectateActive and AdminZSpectateActive() then AdminZSpectateStop() end
+        local ped = PlayerPedId()
+        if not DoesEntityExist(ped) or IsEntityDead(ped) then return false end
+        controlledPed = ped
+        SetEntityInvincible(ped, true)
+        SetEntityVisible(ped, false, false)
+        SetEntityCollision(ped, false, false)
+        FreezeEntityPosition(ped, true)
+    elseif controlledPed and DoesEntityExist(controlledPed) then
+        local hidden, god, frozen = Noclip.StaffOverrides()
+        SetEntityCollision(controlledPed, true, true)
+        FreezeEntityPosition(controlledPed, frozen)
+        SetEntityVisible(controlledPed, not hidden, false)
+        SetEntityInvincible(controlledPed, god)
+    end
+    if not state then controlledPed = nil end
     Noclip.active = state
-
-    local ped = PlayerPedId()
-    SetEntityInvincible(ped, state)
-    SetEntityVisible(ped, not state, false)
-    SetEntityCollision(ped, not state, not state)
-    FreezeEntityPosition(ped, state)
-    SetEntityAlpha(ped, state and 150 or 255, false)
-
-    if not state then ResetEntityAlpha(ped) end
-    return Noclip.active
+    return state
 end
 
 CreateThread(function()
     while true do
         if Noclip.active then
-            Wait(0)
-            local ped = PlayerPedId()
+            local ped = controlledPed
+            if PlayerPedId() ~= ped or not DoesEntityExist(ped) or IsEntityDead(ped) then
+                Noclip.Toggle(false)
+                goto nextFrame
+            end
             local cam = GetGameplayCamRot(2)
             local pos = GetEntityCoords(ped)
 
@@ -69,8 +83,12 @@ CreateThread(function()
         else
             Wait(250)
         end
+        ::nextFrame::
+        Wait(0)
     end
 end)
+
+AddEventHandler('bs:hook:player:unloaded', function() Noclip.Toggle(false) end)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() and Noclip.active then Noclip.Toggle(false) end
@@ -86,22 +104,25 @@ function Noclip.SetKeyEnabled(on)
     return Noclip.keyEnabled
 end
 
+local checkingKey = false
+local lastKeyFrame = -1
 local function noclipKey()
-    if not Noclip.keyEnabled then
-        print('[BS NOCLIP] key pressed, but "Noclip with \\" is off in F10 > Self')
-        return
+    local frame = GetFrameCount()
+    if checkingKey or lastKeyFrame == frame or not Noclip.keyEnabled then return end
+    lastKeyFrame = frame
+    if Noclip.active then Noclip.Toggle(false); return end
+    checkingKey = true
+    local ok, info = pcall(BSB.Await, 'admin:whoami', 5000)
+    checkingKey = false
+    if ok and info and info.admin == true and Noclip.keyEnabled and not Noclip.active then
+        Noclip.Toggle(true)
     end
-    if not Noclip.isAdmin then
-        local info = BSB.Await('admin:whoami', 5000)
-        Noclip.isAdmin = info and info.admin or false
-    end
-    if not Noclip.isAdmin then print('[BS NOCLIP] key pressed, but this account is not staff'); return end
-    Noclip.Toggle()
 end
 
--- Two bindings for the same action: on PT-PT / ES / IT layouts the \\ key sits left of 1, and Windows can report it
--- as either the backslash key (OEM_5) or the grave key (OEM_3) depending on the layout. Both do the same thing.
-RegisterCommand('bs_staff_noclip', function() print('[BS NOCLIP] key pressed (OEM_5)'); noclipKey() end, false)
-RegisterKeyMapping('bs_staff_noclip', 'Staff: noclip (\\ key)', 'keyboard', 'OEM_5')
-RegisterCommand('bs_staff_noclip_alt', function() print('[BS NOCLIP] key pressed (OEM_3)'); noclipKey() end, false)
+-- Preserve existing bindings and also cover the ISO keyboard's extra backslash key.
+RegisterCommand('bs_staff_noclip', noclipKey, false)
+RegisterKeyMapping('bs_staff_noclip', 'Staff: noclip (backslash)', 'keyboard', 'OEM_5')
+RegisterCommand('bs_staff_noclip_alt', noclipKey, false)
 RegisterKeyMapping('bs_staff_noclip_alt', 'Staff: noclip (alternative key)', 'keyboard', 'OEM_3')
+RegisterCommand('bs_staff_noclip_iso', noclipKey, false)
+RegisterKeyMapping('bs_staff_noclip_iso', 'Staff: noclip (ISO keyboard)', 'keyboard', 'OEM_102')

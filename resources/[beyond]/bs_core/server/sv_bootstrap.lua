@@ -60,6 +60,13 @@ AddEventHandler('playerConnecting', function(name, setKickReason, deferrals)
         return deferrals.done(L('conn.no_account', { name = BS.Name, err = tostring(err) }))
     end
 
+    -- The loading screen starts before client state bags and settings exist.
+    -- The account row is already available here, so hand over its saved language.
+    local defaultLang = BSConfigGet and BSConfigGet('Global.defaultLanguage', nil) or nil
+    if not BSLocale.IsValid(defaultLang) then defaultLang = BSLocale.Default() end
+    local loadingLang = BSLocale.IsValid(user.language) and user.language or defaultLang
+    deferrals.handover({ bsLoading = { language = loadingLang } })
+
     local ban = BS.Identity.CheckBan(user.id)
     if ban then
         -- The account row knows the player's language even before the state bag exists.
@@ -96,16 +103,46 @@ AddEventHandler('playerDropped', function(reason)
     BS.Characters.ClearSession(src)
 end)
 
-RegisterNetEvent(BS.Events.CharacterLogout, function()
-    local src = source
-    BS.UnloadPlayer(src, 'logout')
+-- The one way back to the survivor screen: saves, tells both sides the character left (so every resource's client
+-- unload handler runs, as on a Survivor Link switch), then opens the selector.
+function BS.LogoutToSelect(src, reason)
+    src = tonumber(src)
+    if not src or not BS.GetPlayer(src) then return false end
+    reason = reason or 'logout'
+    if GetResourceState('bs_guard') == 'started' then
+        pcall(function() exports.bs_guard:Allow(src, 'teleport', 60000) end)
+    end
+    BS.UnloadPlayer(src, reason)
+    TriggerClientEvent(BS.Events.PlayerUnloaded, src, reason)
     TriggerClientEvent(BS.Events.SessionState, src, 'select')
+    return true
+end
+exports('LogoutToSelect', function(src, reason) return BS.LogoutToSelect(src, reason) end)
+
+-- Asked for by the client. bs_pause owns the rules (combat, downed, countdown) when it runs and calls LogoutToSelect
+-- once they pass; without it the logout happens straight away as before.
+function BS.RequestLogout(src)
+    if GetResourceState('bs_pause') == 'started' then
+        local ok, handled = pcall(function() return exports.bs_pause:RequestCharacterSelect(src) end)
+        if ok and handled then return end
+    end
+    BS.LogoutToSelect(src, 'logout')
+end
+
+RegisterNetEvent(BS.Events.CharacterLogout, function()
+    BS.RequestLogout(source)
 end)
 
 -- Position heartbeat + autosave
 
 -- The heartbeat position becomes the saved spawn point, so validate it.
 local lastPositionReport = {} -- [src] = { x, y, z, at = GetGameTimer() }
+
+-- A connection can select another character without disconnecting. Its first
+-- position report must not be compared with the previous character's location.
+BS.On('player:unloaded', function(player)
+    lastPositionReport[player.source] = nil
+end)
 
 -- The playable world is roughly +-8000 on x/y; leave headroom for edge terrain.
 local WORLD_BOUND_XY = 12000.0

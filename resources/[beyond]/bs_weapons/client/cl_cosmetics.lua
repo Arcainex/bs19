@@ -121,6 +121,23 @@ function Weapons.GripPropFor(ped)
         end
     end
 end
+-- Read-only list of the attachment objects on a ped's weapon, for the grip probe: which prop, which model,
+-- and the bone its definition asks for. Nothing here changes what is attached.
+function Weapons.CosmeticPartsFor(ped)
+    local out={}
+    for _,record in pairs(objects)do
+        if record.ped==ped then
+            for key,part in pairs(record.parts or {})do
+                if part.object and DoesEntityExist(part.object)then
+                    out[#out+1]={key=(part.transform and part.transform.key)or key,id=part.transform and part.transform.id,
+                        object=part.object,model=GetEntityModel(part.object),
+                        mountBone=part.definition and part.definition.mountBone,parent=record.parent}
+                end
+            end
+        end
+    end
+    return out
+end
 function Weapons.PreviewCosmetic(data)
     if data==nil then preview=nil;remove(PlayerId());return true end
     if not Weapons.Cosmetics.enabled or not normalise(data)then return false end

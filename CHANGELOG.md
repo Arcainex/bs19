@@ -1,5 +1,18 @@
 # Changelog
 
+## BS19 v1.2.0
+
+- Carter designed a new inventory layout. Switch between Carter's Inventory and Legacy in Settings without moving any items. The game remembers your choice.
+- Open character selection from the pause menu. The server checks whether it is safe to leave your current survivor.
+- Use E for a nearby action or open the targeting wheel when several options are available. Server owners can choose the interaction mode.
+- Building has a searchable catalogue, previews and snap markers. Large categories now have pages. The new building pieces use the Kenney Building Kit, contributed by sibaaa2k17-boop.
+- Put a companion away and call them back later without dismissing them. Server owners can also enable stray dogs.
+- Walkers react to melee hits. Players can shove, stomp and finish a takedown.
+- Fishing adds line tension. Vehicle repairs include temporary fixes and workshop options.
+- Convoys can follow a clock schedule or an interval. Server owners choose whether to enable them.
+
+Read How to update.txt before upgrading an existing server.
+
 ## BS19 v1.1.0
 
 The first big content update since the beta. It adds parkour, a new fighting system, Survivor Link companions, a Dark Zone, proximity voice with radios, a weapon customizer and a lot of fixes. Several of these systems are new and only lightly tested, so read the known issues below before you put it on a live server.

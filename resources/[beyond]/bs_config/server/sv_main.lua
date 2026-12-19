@@ -317,6 +317,7 @@ function A.open(src)
     local cats = BSConfig.Categories
     local st = state(src)
     st.schema, st.defaults, st.categories = SCHEMA, defaults, cats
+    st.testIds = BSConfig.TestIds or {}
     st.overrides = profiles[active].overrides
     return st
 end

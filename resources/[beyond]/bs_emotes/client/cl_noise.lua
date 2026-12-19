@@ -9,7 +9,7 @@ local lastSent = {}
 --- @param coords vector3
 --- @param radiusOverride number|nil
 function Noise.Make(kind, coords, radiusOverride)
-    -- A suppressed shot must not reach the local zombie AI or the server POI board.
+    -- A suppressed shot must not reach the local walker logic or the server POI board.
     if kind == 'silenced' or kind == 'melee' then return end
     local radius = radiusOverride or Emotes.Noise[kind] or 20.0
     coords = coords or GetEntityCoords(PlayerPedId())

@@ -10,8 +10,15 @@ end
 function Scene.ClearSet()
     setGeneration=setGeneration+1
     discard(setPeds);discard(setProps);setPeds={};setProps={}
+    Lineup.Clear()
 end
-function Scene.SelectSet(faction)
+-- The creator shows only the survivor being made: the other survivors standing beside him go away, the scenery stays.
+function Scene.ClearLineup()
+    discard(setPeds);setPeds={}
+    Lineup.Clear()
+end
+-- The scene a survivor of this faction is shown in: name and preset (the default one when the faction has none).
+local function resolveSet(faction)
     local cfg=Multichar.Selection
     local name=type(cfg.factions)=='table'and cfg.factions[tostring(faction or '')]or nil;name=name or cfg.preset
     local presets=type(cfg.presets)=='table'and cfg.presets or {}
@@ -19,6 +26,16 @@ function Scene.SelectSet(faction)
     if type(preset)~='table'or type(preset.ped)~='table'or not finite(preset.ped.x)or not finite(preset.ped.y)or not finite(preset.ped.z)then
         preset={ped={x=402.88,y=-996.45,z=-99,h=180},outdoor=false};name='lineup'
     end
+    return name,preset
+end
+-- True when showing a survivor of this faction means another scene (SelectSet would return true).
+function Scene.WouldChangeSet(faction)
+    local name=resolveSet(faction)
+    return chosenPreset~=name
+end
+function Scene.SelectSet(faction)
+    local cfg=Multichar.Selection
+    local name,preset=resolveSet(faction)
     if chosenPreset==name then return false end
     chosenPreset=name
     Multichar.Scene.ped={x=preset.ped.x,y=preset.ped.y,z=preset.ped.z,h=finite(preset.ped.h)and preset.ped.h or 180}
@@ -78,33 +95,18 @@ function Scene.BuildSet(characters,selected)
     if not Scene.active then return end
     local cfg=Multichar.Selection
     local preset=type(cfg.presets)=='table'and cfg.presets[chosenPreset]or{};preset=type(preset)=='table'and preset or{}
-    local at=Multichar.Scene.ped
     local function current()return Scene.active and token==setGeneration end
+    -- A pick in the frames before the build thread runs must wait for it, not start another rebuild.
+    if cfg.lineup then Lineup.Pending(characters)end
     CreateThread(function()
+        -- The other survivors stand on the back marks, each in their own pose, and walk when picked (cl_lineup.lua).
+        -- With the lineup off only the picked survivor is shown, still in their pose.
         if cfg.lineup then
-            local n=0
-            for i,char in ipairs(characters or{})do
-                if i~=selected and n<3 then
-                    local actor=Scene.MakePortraitPed(char,current)
-                    if actor then
-                        if not current()then DeleteEntity(actor);return end
-                        n=n+1
-                        local rad=math.rad(Scene.cameraHeading or 0)
-                        local x=(n%2==1 and -1 or 1)*(1.1+math.floor(n/2)*.5)
-                        local y=1.4+math.floor(n/2)*.55
-                        SetEntityCoordsNoOffset(actor,at.x+x*math.cos(rad)-y*math.sin(rad),at.y+x*math.sin(rad)+y*math.cos(rad),at.z,false,false,false)
-                        SetEntityHeading(actor,at.h or 180)
-                        setPeds[#setPeds+1]=actor
-                        local idle=Multichar.Settings.idleAnim
-                        RequestAnimDict(idle.dict)
-                        local deadline=GetGameTimer()+1500
-                        while current()and not HasAnimDictLoaded(idle.dict)and GetGameTimer()<deadline do Wait(0)end
-                        if not current()then return end
-                        if HasAnimDictLoaded(idle.dict)then TaskPlayAnim(actor,idle.dict,idle.clip,2.0,2.0,-1,1,0,false,false,false)end
-                    end
-                end
-            end
+            Lineup.Build(characters,selected,current)
+        else
+            Lineup.Build({characters[selected]},1,current)
         end
+        if not current()then return end
         local props={}
         for _,p in ipairs(type(cfg.props)=='table'and cfg.props or{})do props[#props+1]=p end
         for _,p in ipairs(type(preset.props)=='table'and preset.props or{})do props[#props+1]=p end

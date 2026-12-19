@@ -91,13 +91,21 @@ CreateThread(function()
                 local shift = IsDisabledControlPressed(0, SPRINT_CONTROL)
                     or IsControlPressed(0, SPRINT_CONTROL)
 
-                if shift and Weapons and Weapons.CheckMagazine then
-                    if Weapons.CheckMagazine(ped, hash) then goto continue end
+                if shift and Weapons then
+                    -- Handling offers the maintenance wheel. Otherwise check the magazine directly.
+                    if Weapons.JamMenu and Weapons.JamMenu(ped, hash) then goto continue end
+                    if Weapons.CheckMagazine and Weapons.CheckMagazine(ped, hash) then goto continue end
                 end
 
                 -- Hands busy looking into the magazine: not also reloading.
                 if Weapons and Weapons.IsCheckingMagazine
                     and Weapons.IsCheckingMagazine() then goto continue end
+
+                -- Magazines as items: the server swaps magazines, nothing below applies.
+                if Weapons and Weapons.MagHandlesReload and Weapons.MagHandlesReload(hash) then
+                    Weapons.MagReloadPress(ped, hash)
+                    goto continue
+                end
 
                 -- Mag size from config (extended mag aware), not the engine's.
                 local mag = Weapons.ClientMagSize and Weapons.ClientMagSize(ped, hash)

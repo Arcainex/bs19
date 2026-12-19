@@ -27,6 +27,12 @@ const ICONS = {
     shirt: 'M8 3l4 2 4-2 4 3-2.5 3L17 21H7l-.5-12L4 6l4-3z',
     anvil: 'M4 8h9l3 3h4v3a4 4 0 0 1-4 4H9l-5-5V8zm3 13h10',
     wall:  'M3 6h18v12H3V6zm0 6h18M9 6v6m6-6v6m-3 6v-6',
+    wrench: 'M15 3a5 5 0 0 0-4 8L3 19l2 2 8-8a5 5 0 0 0 6-6l-3 3-3-1-1-3 3-3z',
+    scrap: 'M4 8h16l-1.2 12H5.2L4 8zm5-3h6l1 3H8l1-3zM9.5 11v6m5-6v6',
+    key: 'M14 4a5 5 0 1 1-4.6 6.9L3 17.3V21h4v-2h2v-2h2l1.4-1.4A5 5 0 0 1 14 4zm1.5 3.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
+    radio: 'M7 7h10v14H7V7zM9 7V2m5 5V5h2v2M9 10h6v4H9v-4zm0 7h1m2 0h1m2 0h1M9 19h1m2 0h1m2 0h1',
+    needs: 'M5 3v8m3-8v8M2 3v6a4 4 0 0 0 8 0V3M6 13v8m12-17c-2 4-4 6-4 10a4 4 0 0 0 8 0c0-4-2-6-4-10z',
+    paw: 'M4.4 10a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zM8.4 6a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zM12.4 6a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zM16.4 10a1.6 1.6 0 1 0 3.2 0 1.6 1.6 0 1 0-3.2 0zM12 12.5c-2.8 0-5.5 3.2-5.5 5.6a2.3 2.3 0 0 0 3.2 2.1c1.5-.6 3.1-.6 4.6 0a2.3 2.3 0 0 0 3.2-2.1c0-2.4-2.7-5.6-5.5-5.6z',
 };
 
 function icon(name, cls) {
@@ -87,6 +93,7 @@ function renderRail() {
     S.entries.forEach((e) => {
         const b = document.createElement('button');
         b.className = 'rail__item' + (S.current === e.id ? ' is-active' : '');
+        b.setAttribute('data-gp-tab', '');
         b.innerHTML = `
             ${icon(e.icon, 'rail__icon')}
             <span>${esc(e.label).toUpperCase()}
@@ -1330,6 +1337,7 @@ window.addEventListener('message', (e) => {
         renderRail();
         renderStage();
         $('root').classList.remove('hidden');
+        if (window.BSGamepad) { if (d.gamepad) BSGamepad.enable({ isOpen: () => !$('root').classList.contains('hidden') }); else BSGamepad.disable(); }
     }
 
     if (d.action === 'close') $('root').classList.add('hidden');

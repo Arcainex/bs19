@@ -12,6 +12,21 @@ RegisterNetEvent('bs:fpdebug:request', function()
     TriggerClientEvent('bs:fpdebug:open', src)
 end)
 
+-- /gripprobe: the report is read on the caller's own client, so the server only decides who may ask.
+RegisterNetEvent('bs:fpdebug:gripprobe', function()
+    local src = source
+    if not isAdmin(src) then return end
+    TriggerClientEvent('bs:fpdebug:gripprobe', src)
+end)
+
+-- /slingtune: the tuner runs entirely on the caller's own client and touches only local props, so the
+-- server only decides who may open it.
+RegisterNetEvent('bs:fpdebug:slingtune', function()
+    local src = source
+    if not isAdmin(src) then return end
+    TriggerClientEvent('bs:fpdebug:slingtune', src)
+end)
+
 local ALLOW = { fightlearn = true, fightforget = true, fightreset = true, parkourperk = true, parkourlevel = true }
 RegisterNetEvent('bs:fpdebug:run', function(cmd, a)
     local src = source

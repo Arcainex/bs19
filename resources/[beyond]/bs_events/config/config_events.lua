@@ -16,7 +16,9 @@ Events.Settings = {
 Events.Schedule = {
     airdrop = { enabled = true, times = '15:00,21:00',       days = 'daily' },
     stash   = { enabled = true, times = '13:30,17:30,23:00', days = 'daily' },
-    convoy  = { enabled = true, times = '19:00',             days = 'fri,sat,sun' },
+    -- convoy mode: 'interval' = every Events.Convoy.intervalMinutes, 'clock' = the times/days below, 'both' = either.
+    -- Convoys also need Events.Convoy.enabled = true
+    convoy  = { enabled = true, mode = 'interval', times = '19:00', days = 'fri,sat,sun' },
     horde   = { enabled = true, times = '22:00',             days = 'wed,sat' },
 }
 
@@ -143,9 +145,12 @@ Events.Stash = {
 }
 
 Events.Convoy = {
-    enabled          = false,                   -- off by default (F1 setting)
+    enabled          = false,                   -- off by default (F1 setting). Scheduled convoys also need Events.Schedule.convoy.enabled
     announce         = true,                    -- radio + chat announcement when a convoy starts
-    intervalMinutes  = 120,
+    intervalMinutes  = 120,                     -- mode 'interval'/'both': a convoy every N minutes
+    firstDelayMinutes = 20,                     -- first interval convoy this long after a start when no convoy has run yet (the last start is kept across restarts)
+    retryMinutes     = 10,                      -- a due convoy that could not start (no route, nobody online...) tries again after this
+    clockRetryMinutes = 60,                     -- mode 'clock'/'both': keep retrying a missed clock slot for this long, then drop it
     jitterMinutes    = 10,                      -- each start is moved by up to +/- this many minutes
     minPlayers       = 1,                       -- scheduled convoys need this many players online
     waypointRadius   = 25.0,                    -- the leader this close to a waypoint = go for the next one

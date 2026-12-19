@@ -610,4 +610,6 @@ return {
     ['eb.o.warning'] = 'Uyarı',
     ['q.radio'] = 'Telsiz',
     ['q.radio_n'] = 'Kuşanılmış telsizi kullan',
+    ['q.clothes'] = 'Kıyafet',
+    ['q.clothes_n'] = 'Bir parçayı çıkar ya da yeniden giy',
 }
