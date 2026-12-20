@@ -11,7 +11,23 @@
 - Fishing adds line tension. Vehicle repairs include temporary fixes and workshop options.
 - Convoys can follow a clock schedule or an interval. Server owners choose whether to enable them.
 
-Read How to update.txt before upgrading an existing server.
+- The txAdmin recipe downloads and enables The Apocalypse Project in smaller parts. Existing servers can keep their map.
+- Melee hits can interrupt bites. Blunt weapons can stagger walkers, and blades can cause bleeding.
+- Parkour changes cover vaults, ledge grabs, climbing, landing rolls and perk progression.
+- Inspect vehicle damage, tow a car or refuel with a jerrycan. Server owners can enable vehicle upgrades, claimable buildings and hand-loaded magazines.
+- Weapon handling includes condition, jams and magazine checks. Weapon stickers have been removed.
+- Fixes cover excessive walker knockback, weapon carryover between survivors, crowded building menus and overflowing vest and backpack grids.
+
+### Upgrading from v1.1.0
+
+Read How to update.txt before upgrading an existing server. Back up files and database together. The resource file list in update-v1.2.0.json compares against the v1.1.0 tag. This release adds bs_building_assets and bs_k9 and retires bs_bodycam and bs_fighting. Remove their old startup lines.
+
+### Known issues and checks before opening your server
+
+- Wooden doors could leave the preview stuck on Checking. The snap and cancel changes still need live confirmation on existing bases.
+- Check wall grabs and landing rolls on the ledges your players use.
+- Check the survivor framing in Carter's Inventory with your clothing packs. Players can switch back to Legacy in Settings.
+- Test the database upgrade on a backup first. Fresh txAdmin installation and existing-server upgrades still need end-to-end verification.
 
 ## BS19 v1.1.0
 
