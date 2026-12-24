@@ -158,4 +158,9 @@ return {
     ['perk.grp_choke.desc'] = 'Luchador. Las estrangulaciones a jugadores duran dos golpes más.',
     ['perk.grp_escape'] = 'Escurridizo',
     ['perk.grp_escape.desc'] = 'Luchador. Margen para escapar de caminantes +30%.',
+    -- Spanish translations: keys that were missing
+    ['perk.field_armourer'] = 'Armero de campo',
+    ['perk.field_armourer.desc'] = 'Desencasquillar el arma un 30 % más rápido.',
+    ['tree.fishing'] = 'Pesca',
+    ['tree.fishing.blurb'] = 'Lee el agua. Mantén la línea firme. Saca la captura.',
 }

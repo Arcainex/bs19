@@ -75,4 +75,6 @@ return {
     ['ev.cr_toggled'] = 'La ruta #{id} "{name}" ahora está {s}.',
     ['ev.cr_on'] = 'activa',
     ['ev.cr_off'] = 'inactiva',
+    -- Spanish translations: keys that were missing
+    ['ev.cv_sched'] = '[planificador de convoyes] modo={mode} | Planificador activado={m}, Convoyes activados={c}, convoy programado={s} | ahora: {now} | siguiente: {next} | último omitido: {skip} | último inicio: {start}',
 }

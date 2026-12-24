@@ -27,4 +27,12 @@ return {
     ['zed.zkill_none'] = 'No hay ningún zombi a la vista.',
     ['zed.zkill_radius'] = '{n} zombi(s) eliminado(s) en un radio de {r} m.',
     ['zed.zkill_usage'] = 'Uso: /zkill (apuntando) o /zkill radius <m> (máx. 50).',
+    -- Spanish translations: keys that were missing
+    ['zed.melee_debug_off'] = 'Depuración de contacto cuerpo a cuerpo: NO',
+    ['zed.melee_debug_on'] = 'Depuración de contacto cuerpo a cuerpo: SÍ (líneas en los caminantes, golpes en F8)',
+    ['zed.tdcam_setting'] = 'Cámara de eliminación',
+    ['zed.tdcam_desc'] = 'Cámara durante las eliminaciones: una sacudida breve al impactar el golpe, un ángulo lateral cinematográfico durante toda la maniobra o ningún movimiento de cámara.',
+    ['zed.tdcam_punch'] = 'Sacudida',
+    ['zed.tdcam_killcam'] = 'Cámara de muerte',
+    ['zed.key_shove'] = 'Empujar a un caminante / pisar a un rastrero',
 }

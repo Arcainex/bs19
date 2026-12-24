@@ -47,4 +47,8 @@ return {
     ['emote.tag_face'] = 'CARA',
     ['emote.playing'] = 'Reproduciendo:',
     ['emote.idle'] = 'Quieto.',
+    -- Spanish translations: keys that were missing
+    ['emote.put_on'] = 'Ponérselo',
+    ['emote.take_off'] = 'Quitárselo',
+    ['emote.key_clothing'] = 'Rueda de ropa',
 }
