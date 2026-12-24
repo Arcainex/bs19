@@ -1,5 +1,17 @@
 # Changelog
 
+## BS19 v1.2.1
+
+A small hotfix on top of v1.2.0. No database changes and no new or removed resources.
+
+- Dropdown lists are readable again. Opening a list such as the Safe Zone field in the admin trader editor showed pale text on a white background. Lists now use a dark background, light text and a clear highlight on the selected option, in the admin menu, trader editor, F1 config, atlas, building, squad menu and every menu that uses the theme. Thanks to Knox for the report.
+- Workshop category tabs keep their contrast over bright ground, so they stay readable in daylight.
+- Long actions in the survivor and dog wheel (F5) wrap onto two lines instead of being cut off.
+
+### Updating from v1.2.0
+
+Replace the eight files listed in update-v1.2.1.json (bs_admin, bs_atlas, bs_building, bs_config, bs_factions, bs_radial, bs_traders, bs_ui), or replace those resource folders. Restart the server. Fresh installs from the txAdmin recipe already include the fix.
+
 ## BS19 v1.2.0
 
 - Carter designed a new inventory layout. Switch between Carter's Inventory and Legacy in Settings without moving any items. The game remembers your choice.

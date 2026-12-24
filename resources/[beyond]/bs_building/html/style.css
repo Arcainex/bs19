@@ -124,10 +124,10 @@ td button{padding:3px 8px;font-size:9px}
 /* bottom bar */
 #bar{position:fixed;left:0;right:0;bottom:0;padding:8px 18px 10px;background:linear-gradient(0deg,rgba(10,10,9,.92),rgba(10,10,9,.55) 75%,transparent);animation:fade .15s ease-out}
 .bar-cats{display:flex;gap:4px;justify-content:center;margin-bottom:6px;flex-wrap:wrap}
-.bar-cats span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);padding:3px 10px;border:1px solid transparent}
+.bar-cats span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#ded8cb;background:rgba(16,15,13,.9);padding:3px 10px;border:1px solid transparent}
 .bar-cats span,.cat-tabs span{display:inline-flex;align-items:center;gap:6px}
 .bar-cats svg,.cat-tabs svg{width:16px;height:16px;flex:none;color:var(--accent2)}
-.bar-cats span.on{color:var(--text);border-color:var(--accent);background:rgba(224,140,70,.18)}
+.bar-cats span.on{color:var(--text);border-color:var(--accent);background:#50331e}
 .bar-items{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;justify-content:flex-start}
 .bar-items::-webkit-scrollbar{height:0}
 .bi{flex:0 0 190px;border:1px solid var(--line);background:rgba(18,16,13,.82);padding:7px 9px;opacity:.75}
@@ -211,3 +211,11 @@ button:disabled{opacity:.4;cursor:default}
 #bar .bi{flex-basis:calc(210px * var(--build-bar-size,1));padding:12px;font-family:"BS Text","Segoe UI",Arial,sans-serif}#bar .bi-name{font:600 calc(14px * var(--build-bar-size,1)) "BS Text","Segoe UI",Arial,sans-serif}#bar .bi-detail{font:12px/1.45 "BS Text","Segoe UI",Arial,sans-serif;color:var(--muted);margin:5px 0}#bar .bi.on{transform:translateY(-3px)}#bar .bi{transition:transform .15s,background .15s}#bar .bar-items{padding-top:6px}@media(prefers-reduced-motion:reduce){#bar .bi{transition:none}}
 
 #bar .bi-name{font-family:"BS Cond","Segoe UI",sans-serif;font-weight:600;font-size:calc(17px * var(--build-bar-size,1))}#bar .bi:not(.on) p.bi-detail{display:none}#bar .bar-help{font-family:"BS Text","Segoe UI",sans-serif}#previewReturn{padding:7px 12px;white-space:nowrap}
+
+/* Readable dropdowns (1.2.1): a native select list opens in a browser popup with a white background, and the options
+   inherited the page's pale text, so they read light grey on white. Dark list, light text, accent highlight; the colours
+   follow the theme pack / menu palette tokens when the page has them. */
+select { color-scheme: dark; }
+select option, select optgroup { background-color: rgb(var(--t-panel, 27,29,31)); color: rgb(var(--t-ink2, 240,235,221)); }
+select option:checked { background-color: rgb(var(--t-acc, 183,84,46)); color: #ffffff; }
+select option:disabled { color: rgb(var(--t-dim, 150,144,134)); }

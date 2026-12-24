@@ -6,7 +6,7 @@
 
 No ESX, no QBCore. Every system is built from scratch to work together.
 
-[![Version](https://img.shields.io/badge/version-1.2.0-c0392b?style=for-the-badge)](https://github.com/Arcainex/bs19)
+[![Version](https://img.shields.io/badge/version-1.2.1-c0392b?style=for-the-badge)](https://github.com/Arcainex/bs19)
 [![FiveM](https://img.shields.io/badge/FiveM-OneSync-1a1a1a?style=for-the-badge)](https://fivem.net)
 [![txAdmin](https://img.shields.io/badge/install-txAdmin%20recipe-1a1a1a?style=for-the-badge)](#install)
 [![Languages](https://img.shields.io/badge/languages-9-1a1a1a?style=for-the-badge)](#languages)

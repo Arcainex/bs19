@@ -845,3 +845,13 @@ kbd{font-family:var(--mono);font-size:.6rem;border:1px solid var(--line2);
 #wardrobe ::-webkit-scrollbar-track { background: #171812; }
 #wardrobe ::-webkit-scrollbar-thumb { background: #856541; border-radius: 0; }
 @media (max-height: 720px) { #wdFoot { padding: 10px 14px; gap: 8px; } #wdFoot .wdhint { display: none; } #wdPanel { bottom: calc(23vh / var(--ui-scale, 1)); } }
+
+/* Readable dropdowns (1.2.1). A native <select> opens its list in a browser popup with a white background, but the
+   options inherited the pale panel text, so the trader editor's zone list was light grey on white. Dark list, light
+   text, clear highlight. Labels in the editor were the faintest grey on near-black; lifted to the secondary text tone. */
+select { color-scheme: dark; }
+select option, select optgroup { background-color: #1b1c1e; color: #f0ebdd; }
+select option:checked { background-color: #7a3c1f; color: #ffffff; }
+select option:disabled { color: #8d877c; }
+#dbgRoot { --faint: #9d978b; }
+.dbgGrid label, .dbgFull { color: var(--dust); }

@@ -1,3 +1,9 @@
+BS19 v1.2.1 (hotfix)
+
+Coming from v1.2.0: stop the server, replace the eight files listed in update-v1.2.1.json (or those resource folders: bs_admin, bs_atlas, bs_building, bs_config, bs_factions, bs_radial, bs_traders, bs_ui) and start it again. No database changes.
+
+Coming from v1.1.0 or older: follow the v1.2.0 steps below with the v1.2.1 files.
+
 BS19 v1.2.0
 
 1. Stop the server. Back up the database, resources and configuration together.

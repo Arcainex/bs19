@@ -101,3 +101,11 @@ html[data-theme] .slot__name { font-family: var(--t-f-head); }
 
 /* HUD */
 html[data-theme] .hud__name { font-family: var(--t-hud-head, var(--t-f-head)); }
+
+/* Readable dropdowns (1.2.1): a native select list opens in a browser popup with a white background, and the options
+   inherited the page's pale text, so they read light grey on white. Dark list, light text, accent highlight; the colours
+   follow the theme pack / menu palette tokens when the page has them. */
+select { color-scheme: dark; }
+select option, select optgroup { background-color: rgb(var(--t-panel, 27,29,31)); color: rgb(var(--t-ink2, 240,235,221)); }
+select option:checked { background-color: rgb(var(--t-acc, 183,84,46)); color: #ffffff; }
+select option:disabled { color: rgb(var(--t-dim, 150,144,134)); }

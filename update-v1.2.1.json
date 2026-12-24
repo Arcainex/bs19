@@ -1,0 +1,107 @@
+{
+  "version": "1.2.1",
+  "title": "BS19 v1.2.1",
+  "baseCommit": "fac6ba7659a4456eade3e6b948192cd14c494cc0",
+  "databaseChanges": false,
+  "newResources": [],
+  "removedResources": [],
+  "requiresFullRestart": false,
+  "resources": {
+    "bs_admin": {
+      "files": [
+        {
+          "path": "resources/[beyond]/bs_admin/html/css/style.css",
+          "resource": "bs_admin",
+          "action": "replace",
+          "beforeSha256": "bd4101568b697a21abcd2ff3ee0fde8563874cc4d406a2e3d3683ef19e77563f",
+          "afterSha256": "a5e098cacbde7d3aef4b4ef39af9d0b3fe7662e0cb197287e6d17c8ffc99ef75"
+        }
+      ],
+      "summary": "Readable dropdown lists (dark list, light text, clear highlight)."
+    },
+    "bs_atlas": {
+      "files": [
+        {
+          "path": "resources/[beyond]/bs_atlas/html/css/style.css",
+          "resource": "bs_atlas",
+          "action": "replace",
+          "beforeSha256": "3ce5d8d840969cd827d6e4e4a90780023c93db1bf2cb31cbaea07fe2dda7613f",
+          "afterSha256": "5fb6b7cb973226f2e8980d318aeec1cce76effc1141138091f79016233d3452b"
+        }
+      ],
+      "summary": "Readable dropdown lists (dark list, light text, clear highlight)."
+    },
+    "bs_building": {
+      "files": [
+        {
+          "path": "resources/[beyond]/bs_building/html/style.css",
+          "resource": "bs_building",
+          "action": "replace",
+          "beforeSha256": "4620a55ecf16f590ca0de48551fb3255b85bac7ae8714f7cb88502c5221b5eae",
+          "afterSha256": "92e26fd4d40333068e73db2096e93fd2748e2fc39f8c9e42e7132bfc6da2111d"
+        }
+      ],
+      "summary": "Readable dropdown lists; workshop category tabs keep contrast over bright ground."
+    },
+    "bs_config": {
+      "files": [
+        {
+          "path": "resources/[beyond]/bs_config/html/style.css",
+          "resource": "bs_config",
+          "action": "replace",
+          "beforeSha256": "9a1668e38017a3026bebea5407ddad119e1ebda6aebe3d9024b3adc8d1cbc5d8",
+          "afterSha256": "59b5a73367b9ecdc8c59195d064768a6713348ff48e2320148d82ba98d1e9a94"
+        }
+      ],
+      "summary": "Readable dropdown lists (dark list, light text, clear highlight)."
+    },
+    "bs_factions": {
+      "files": [
+        {
+          "path": "resources/[beyond]/bs_factions/html/squad.css",
+          "resource": "bs_factions",
+          "action": "replace",
+          "beforeSha256": "ce4a663c62d37e4fb3088865020f70757f87a0f8f12b9b88844279960f355d88",
+          "afterSha256": "3706b9a2f89c318a3d0a922c477c47cffb7d2bdcb97f43918d99331c6b8258b1"
+        }
+      ],
+      "summary": "Readable dropdown lists (dark list, light text, clear highlight)."
+    },
+    "bs_radial": {
+      "files": [
+        {
+          "path": "resources/[beyond]/bs_radial/html/js/app.js",
+          "resource": "bs_radial",
+          "action": "replace",
+          "beforeSha256": "46ea9dea6419c0eb9d7ed304157ac5006f92437365b44e195c66cf20937550dd",
+          "afterSha256": "a68a77996a5e933bf9e8e47f755820bb3b399152d7e3880f89138c795a5e9356"
+        }
+      ],
+      "summary": "Long survivor and dog wheel actions wrap onto two lines."
+    },
+    "bs_traders": {
+      "files": [
+        {
+          "path": "resources/[beyond]/bs_traders/html/css/style.css",
+          "resource": "bs_traders",
+          "action": "replace",
+          "beforeSha256": "0359fb266cbd0e23d3e18c0d819e0aa76bdbc0c4b1dab524ab1c92b271960781",
+          "afterSha256": "004969dd44dc82c80e080fa53db208bde2130f8008a355cdbf7ba37b1cf55cd5"
+        }
+      ],
+      "summary": "Readable dropdown lists (dark list, light text, clear highlight)."
+    },
+    "bs_ui": {
+      "files": [
+        {
+          "path": "resources/[beyond]/bs_ui/html/themes/skin.css",
+          "resource": "bs_ui",
+          "action": "replace",
+          "beforeSha256": "97205c764064153aa8bf93d21b59a1ca3131c85c427242002cb11282d6b76ded",
+          "afterSha256": "050ea16fac771ee3bcc7ee7d294512bbaaf824fc4a5703cf4481c2c44a211106"
+        }
+      ],
+      "summary": "Readable dropdown lists (dark list, light text, clear highlight)."
+    }
+  }
+}

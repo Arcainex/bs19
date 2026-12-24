@@ -294,3 +294,11 @@ code{ font-family:'Consolas',ui-monospace,monospace; color:var(--ink); font-size
 .tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
 .tab{min-width:0;white-space:normal;overflow-wrap:anywhere;}
 .pane,.cfg__k{min-width:0;overflow-wrap:anywhere;}
+
+/* Readable dropdowns (1.2.1): a native select list opens in a browser popup with a white background, and the options
+   inherited the page's pale text, so they read light grey on white. Dark list, light text, accent highlight; the colours
+   follow the theme pack / menu palette tokens when the page has them. */
+select { color-scheme: dark; }
+select option, select optgroup { background-color: rgb(var(--t-panel, 27,29,31)); color: rgb(var(--t-ink2, 240,235,221)); }
+select option:checked { background-color: rgb(var(--t-acc, 183,84,46)); color: #ffffff; }
+select option:disabled { color: rgb(var(--t-dim, 150,144,134)); }

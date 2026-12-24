@@ -88,6 +88,17 @@ function wheelSize() {
 
 // rendering
 
+// Keep the action and its item requirement visible together.
+function wheelLabel(value) {
+    const text = String(value || '').trim();
+    if (text.length <= 18) return [text];
+    const breaks = Array.from(text.matchAll(/\s+/g), m => m.index);
+    if (!breaks.length) return [text];
+    const middle = text.length / 2;
+    const at = breaks.reduce((a, b) => Math.abs(a - middle) <= Math.abs(b - middle) ? a : b);
+    return [text.slice(0, at), text.slice(at).trim()];
+}
+
 function render() {
     const svg = $('svg');
     svg.innerHTML = '';
@@ -126,7 +137,15 @@ function render() {
         g.appendChild(icon);
 
         if (S.survivor) {
-            const label=document.createElementNS(SVG_NS,'text');label.setAttribute('class','slice__label');label.setAttribute('x',c.x);label.setAttribute('y',c.y+7);label.textContent=String(item.label||'').slice(0,18);g.appendChild(label);
+            const lines = wheelLabel(item.label);
+            lines.forEach((line, row) => {
+                const label = document.createElementNS(SVG_NS, 'text');
+                label.setAttribute('class', 'slice__label');
+                label.setAttribute('x', c.x);
+                label.setAttribute('y', c.y + (lines.length === 1 ? 7 : 5.5 + row * 3.2));
+                label.textContent = line;
+                g.appendChild(label);
+            });
             const key=document.createElementNS(SVG_NS,'text'),edge=sliceCentre(i,n,oR-4);key.setAttribute('class','slice__key');key.setAttribute('x',edge.x);key.setAttribute('y',edge.y+1);key.textContent=String(i+1);g.appendChild(key);
         }
         // A submenu gets a tick on its outer edge so you can see it goes deeper.
@@ -145,7 +164,16 @@ function render() {
     });
 
     $('title').textContent = S.title || t('ui.select', { fallback: 'SELECT' });
-    if(S.survivor) S.hot=-2;
+    if (S.survivor) {
+        const width = Math.min(20, 1.65 * ((iR + oR) / 2) * Math.sin(Math.PI / Math.max(2, n)));
+        for (const label of svg.querySelectorAll('.slice__label')) {
+            if (label.getComputedTextLength() > width) {
+                label.setAttribute('textLength', width);
+                label.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+            }
+        }
+        S.hot = -2;
+    }
     setHot(-1);
     $('hint').textContent = S.stack.length
         ? 'RELEASE TO PICK \u00B7 BACKSPACE TO GO BACK \u00B7 ESC TO CLOSE'
