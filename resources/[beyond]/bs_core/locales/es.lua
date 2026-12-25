@@ -29,4 +29,11 @@ return {
     ['core.tex_busy'] = 'Ya se está recargando el mundo a tu alrededor...',
     ['core.tex_start'] = 'Recargando el mundo a tu alrededor...',
     ['core.tex_done'] = 'Mundo recargado.',
+    -- Spanish translations: keys that were missing
+    ['core.stat_cmd_help'] = 'Establecer una estadística personalizada (staff).',
+    ['core.stat_cmd_stat'] = 'id de la estadística',
+    ['core.stat_cmd_value'] = 'nuevo valor',
+    ['core.stat_cmd_target'] = 'id de servidor o matrícula (opcional para ti mismo)',
+    ['core.stat_cmd_done'] = '{stat} ahora es {value}.',
+    ['core.stat_cmd_fail'] = 'No se pudo establecer esa estadística. Comprueba el id de la estadística, el valor y el destino.',
 }

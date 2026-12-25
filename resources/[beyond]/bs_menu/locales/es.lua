@@ -612,4 +612,8 @@ return {
     ['q.radio_n'] = 'Usar la radio equipada',
     ['q.clothes'] = 'Ropa',
     ['q.clothes_n'] = 'Quitarte una prenda o volver a ponértela',
+    -- Spanish translations: keys that were missing
+    ['q.companion'] = 'Compañero',
+    ['q.k9'] = 'Perro',
+    ['q.k9_n'] = 'Órdenes, silbar, curar heridas',
 }

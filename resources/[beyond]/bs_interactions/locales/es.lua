@@ -30,4 +30,17 @@ return {
     ['search.too_far'] = 'Demasiado lejos.',
     ['search.too_soon'] = 'Demasiado pronto.',
     ['ui.searching'] = 'BUSCANDO',
+    -- Spanish translations: keys that were missing
+    ['interact.report_title'] = 'INFORME DEL OBJETIVO',
+    ['interact.report_body'] = 'Escrito en la consola F8.',
+    ['scavenge.furniture'] = 'Registrar los muebles',
+    ['scavenge.collecting'] = 'Recogiendo suministros',
+    ['scavenge.collected'] = 'Suministros recogidos',
+    ['scavenge.nothing'] = 'Aquí no hay nada',
+    ['prompt.interact'] = 'Interactuar',
+    ['prompt.more'] = '{n} opciones',
+    ['prompt.on'] = 'Avisos al mirar activados.',
+    ['prompt.off'] = 'Avisos al mirar desactivados. ALT sigue funcionando.',
+    ['prompt.setting'] = 'Avisos al mirar',
+    ['prompt.setting_desc'] = 'Muestra un aviso de tecla cuando miras algo con una sola acción.',
 }

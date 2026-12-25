@@ -56,4 +56,7 @@ return {
     ['pk.move.wallgrab'] = 'Agarre a la pared',
     ['pk.lost_grip'] = 'Ya no aguantas agarrado.',
     ['pk.no_room'] = 'Aquí no hay sitio para subir.',
+    -- Spanish translations: keys that were missing
+    ['pk.trace_on'] = 'Traza de movimientos de parkour activada, ver F8.',
+    ['pk.trace_off'] = 'Traza de movimientos de parkour desactivada.',
 }
