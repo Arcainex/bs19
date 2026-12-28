@@ -157,8 +157,26 @@ CreateThread(function()
             local src=tonumber(id);local s=sessions[src];local recipients={}
             if s and s.tx and s.pulse and GetGameTimer()-s.pulse<1500 and GetPlayerPed(src)~=0 then
                 local bucket=GetPlayerRoutingBucket(src)
+                local from=GetEntityCoords(GetPlayerPed(src))
                 for other,r in pairs(sessions) do
-                    if other~=src and r.channel==s.channel and GetPlayerRoutingBucket(other)==bucket and GetPlayerPed(other)~=0 and WalkieGraph.connected(GetEntityCoords(GetPlayerPed(src)),GetEntityCoords(GetPlayerPed(other)),nodes,math.min(Walkie.tiers[s.tier].hops,Walkie.tiers[r.tier].hops),bucket) then recipients[other]=math.min(s.tier,r.tier) end
+                    if other~=src and r.channel==s.channel and GetPlayerRoutingBucket(other)==bucket and GetPlayerPed(other)~=0 then
+                        local range=WalkieGraph.pairRange(s.tier,r.tier)
+                        local to=GetEntityCoords(GetPlayerPed(other))
+                        local distance=WalkieGraph.distance(from,to)
+                        local hops=math.min(Walkie.tiers[s.tier].hops,Walkie.tiers[r.tier].hops)
+                        if WalkieGraph.connected(from,to,nodes,hops,bucket,range) then
+                            -- Base effect id: the weaker of the two tiers, same choice as before.
+                            local base=WalkieGraph.baseEffect(math.min(s.tier,r.tier))
+                            if distance<=range then
+                                -- Direct link: quality drops with distance and the signal can drop out near the edge.
+                                local ratio=WalkieGraph.ratio(distance,range)
+                                if math.random()>=WalkieGraph.dropout(ratio) then recipients[other]=WalkieGraph.quality(distance,range,base) end
+                            else
+                                -- Relay link: keeps the base quality, no extra degradation.
+                                recipients[other]=base
+                            end
+                        end
+                    end
                 end
             end
             if GetResourceState('bs_voice')=='started' then exports.bs_voice:SetRadioRecipients(src,recipients) end

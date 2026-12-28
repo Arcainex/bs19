@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Voice: push-to-talk works again. `bs_voice` blocked the talk control on every frame, so the voice layer never transmitted. It is now blocked only while no talk key is held (or the player is muted). See `docs/RADIO.en.md`.
+- Radio: the three radio items have their own direct range (field 300 m, expedition 700 m, military 1500 m; a pair uses the shorter one). On direct links the sound gets worse with distance, with static and dropouts near the edge. Values are tunable in `bs_radio/shared/walkie.lua` and `bs_voice/client.lua`.
+
 ## BS19 v1.2.1
 
 A small hotfix on top of v1.2.0. No database changes and no new or removed resources.
