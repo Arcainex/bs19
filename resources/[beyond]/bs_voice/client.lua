@@ -16,16 +16,30 @@ local function initialise()
     MumbleSetVoiceChannel(10000 + GetPlayerServerId(PlayerId()))
     MumbleSetTalkerProximity(Voice.ranges[mode] + 0.0)
 end
+-- Walkie radio effects by effect id sent from bs_radio (1..3 radio tiers, 4..5 degraded signal).
+-- Tune these by ear; o_freq_lo/o_freq_hi follow freq_low/freq_hi.
+local walkieMixes = {
+    {id=1,freq_low=500.0,freq_hi=2800.0,rm_mod_freq=300.0,rm_mix=0.25,fudge=4.0}, -- Field radio
+    {id=2,freq_low=300.0,freq_hi=4000.0,rm_mod_freq=300.0,rm_mix=0.12,fudge=2.0}, -- Expedition radio
+    {id=3,freq_low=150.0,freq_hi=6500.0,rm_mod_freq=300.0,rm_mix=0.0,fudge=0.0},  -- Military radio
+    {id=4,freq_low=600.0,freq_hi=2200.0,rm_mod_freq=300.0,rm_mix=0.40,fudge=6.0}, -- Noisy
+    {id=5,freq_low=800.0,freq_hi=1800.0,rm_mod_freq=300.0,rm_mix=0.60,fudge=9.0}  -- Very noisy
+}
 CreateThread(function()
-    for tier=1,3 do
-        local mix = CreateAudioSubmix('bs_walkie_'..tier)
+    for _,preset in ipairs(walkieMixes) do
+        local mix = CreateAudioSubmix('bs_walkie_'..preset.id)
         if mix ~= -1 then
             SetAudioSubmixEffectRadioFx(mix,0)
             SetAudioSubmixEffectParamInt(mix,0,`default`,1)
-            SetAudioSubmixEffectParamFloat(mix,0,`freq_low`,({500.0,300.0,150.0})[tier])
-            SetAudioSubmixEffectParamFloat(mix,0,`freq_hi`,({2800.0,4000.0,6500.0})[tier])
+            SetAudioSubmixEffectParamFloat(mix,0,`freq_low`,preset.freq_low)
+            SetAudioSubmixEffectParamFloat(mix,0,`freq_hi`,preset.freq_hi)
+            SetAudioSubmixEffectParamFloat(mix,0,`rm_mod_freq`,preset.rm_mod_freq)
+            SetAudioSubmixEffectParamFloat(mix,0,`rm_mix`,preset.rm_mix)
+            SetAudioSubmixEffectParamFloat(mix,0,`fudge`,preset.fudge)
+            SetAudioSubmixEffectParamFloat(mix,0,`o_freq_lo`,preset.freq_low)
+            SetAudioSubmixEffectParamFloat(mix,0,`o_freq_hi`,preset.freq_hi)
             AddAudioSubmixOutput(mix,0)
-            effects[tier]=mix
+            effects[preset.id]=mix
         end
     end
     muted=LocalPlayer.state.bs_tutorial=='tour' or LocalPlayer.state.bs_tutorial=='pick'
@@ -72,7 +86,9 @@ RegisterKeyMapping('+bs_voice_ptt','Speak nearby','keyboard','N')
 AddEventHandler('bs:voice:radioPtt',function(held) radioHeld=held==true end)
 CreateThread(function()
     while true do
-        DisableControlAction(0,249,true)
+        -- Only block the push-to-talk control while nobody holds a talk key (or when muted): the engine's voice
+        -- layer reads the real control, so blocking it every frame stopped all transmission.
+        if muted or not (proximityHeld or radioHeld) then DisableControlAction(0,249,true) end
         if not muted and (proximityHeld or radioHeld) then SetControlNormal(0,249,1.0) end
         Wait(0)
     end
